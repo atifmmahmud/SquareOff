@@ -202,6 +202,11 @@
 			document.getElementById('mobileNote').hidden = false;
 		}
 
+		// Unity captures the keyboard once loaded. Keep Tab for the page so links stay reachable.
+		window.addEventListener('keydown', function (e) {
+			if (e.key === 'Tab') e.stopImmediatePropagation();
+		}, true);
+
 		var script = document.createElement('script');
 		script.src = loaderUrl;
 		script.onload = function () {
