@@ -18,10 +18,12 @@ Each row is a design call that the locked decisions leave open. The recommended 
 | 8 | Match length | 2 halves x 10 turns per side | 8 per side: shorter, more draws. First to 3 goals: no fixed length | 9.1 |
 | 9 | Tie | The match is a draw | Golden goal: a winner, unbounded length. Shootout: a winner, a new mode to build | 9.4 |
 | 10 | Stopping a kickoff goal | No kick on a kickoff turn may reach the opposing goal | No restriction: a turn-one shot scores often. Formation wall only: cannot block every angle | 8.3 |
-| 11 | Who restarts after an own goal? | Turns always alternate, so the team that did not just play restarts | Conceding team restarts: matches soccer, but gives two turns in a row and uneven turn counts | 9.3 |
+| 11 | Who restarts after an own goal? | Turns alternate within a half, so the team that did not just play restarts (half time still gives Away the kickoff) | Conceding team restarts: matches soccer, but gives two turns in a row and uneven turn counts | 9.3 |
 | 12 | Surrounded carrier | 3 or more adjacent opponents when the carrier's team finishes its turn | All 8 neighbours: almost never happens. 2 or more: turnovers dominate | 7.3 |
 | 13 | Contest odds | Attacker stat against holder stat, in direct proportion | Squared stats: favours the stronger piece more. Interceptor at half odds: passing becomes safer | 7.4 |
 | 14 | Keeper reach | One cell around the keeper | Two cells: one keeper covers the whole goal mouth from c or d | 6.3 |
+| 15 | May a piece that wins a tackle kick in the same turn? | Yes, if its team has not kicked yet | No kick until the next turn: tackling is weaker and the opponents get a turn to tackle back | 7.1 |
+| 16 | Where does the power bar start? | At the tap distance (2 cells), after the 0.2 s tap window | From zero: simpler bar, but a slightly long tap becomes a 1-cell kick | 5.2 |
 
 ## 1. Pitch
 
@@ -52,7 +54,7 @@ The pitch is 6 columns (a–f, left to right) by 8 rows (1–8, bottom to top), 
 Home's goal is b1, c1, d1, e1 and Away's goal is b8, c8, d8, e8.
 
 - There are 48 cells: 8 goal cells and 40 playable cells (48 - 8 = 40). The 40 are rows 2–7 (36 cells) and the corners a1, f1, a8, f8.
-- "Playable" means open to every piece. Only a team's own goalkeeper may stand in its goal cells.
+- "Playable" means not a goal cell: outfield pieces of either team may stand there. Goalkeepers are limited to their own end rows (4.1) and are the only pieces that may stand in their own goal cells.
 - Example: a Home outfield piece may stand on a1 or c2, but never on c1 or c8.
 
 ### 1.3 Goal zone
@@ -160,15 +162,17 @@ A marker circles the carrier, and pressing the pointer locks its direction as on
 
 ### 5.2 Power
 
-A press shorter than 0.2 s is a **tap** (short pass); holding longer charges a bar that rises to the piece's ceiling, falls back to zero and repeats until release.
+A press released before 0.2 s is a **tap** (short pass); holding for 0.2 s or longer charges a bar that starts at the tap distance, rises to the piece's ceiling, falls back to zero and repeats until release.
 
 - Ceiling in cells: `C = 2 + (ShotPower + 1) / 2`, integer division. Shot Power 1 gives 3, 5 gives 5, 7 gives 6, 10 gives 7.
-- The bar moves at 5 cells per second in both directions.
+- The bar does not move during the tap window. At 0.2 s it appears at 2 cells and moves at 5 cells per second in both directions.
+- With `t` the hold time in seconds (`t >= 0.2`): `x = (2 + 5 * (t - 0.2)) mod (2 * C)`, then `barCells = x` if `x <= C`, else `2 * C - x`.
+- Starting at 2 means a release just after the tap window never travels less than a tap. A 1-cell kick needs holding until the bar has come back down.
 - Once pressed, releasing kicks. A legal kick cannot be cancelled.
-- A tap sends power byte 0. A charged release sends `p = clamp(round(255 * barCells / C), 1, 255)`.
+- A tap sends power byte 0. A charged release sends `p = clamp(floor(255 * barCells / C + 0.5), 1, 255)`.
 - Distance in cells: `d = 2` if `p = 0`, otherwise `d = (p * C + 254) / 255`, integer division.
 - Any highlighted band near the top of the bar is decoration and changes nothing.
-- Example: with C = 5, a tap travels 2 cells, `p = 153` travels 3, and `p = 255` travels 5.
+- Example: with C = 5, a tap travels 2 cells. Holding 0.6 s puts the bar at 4 (`p = 204`, 4 cells), 0.8 s at 5 (`p = 255`, 5 cells) and 1.6 s back down at 1 (`p = 51`, 1 cell).
 
 ## 6. Kicking: ball flight
 
@@ -176,7 +180,7 @@ A press shorter than 0.2 s is a **tap** (short pass); holding longer charges a b
 
 The path is a list of d cells in which every cell is one step further along the longer axis of the aim, with the other axis rounded to the nearest cell.
 
-Use integers only, so that both clients agree:
+So that both clients agree, the only floating-point step is rounding `dx` and `dy` (no byte gives a value near a .5 boundary); everything after it is integer arithmetic:
 
 ```
 dx = round(1000 * sin(byte * PI / 128))     // columns
@@ -232,9 +236,10 @@ A ball that would leave the pitch stops in the last cell inside it, which become
 When a piece ends its move adjacent to the opposing carrier, it must contest for the ball at once.
 
 - If the mover wins, the ball passes to it. Neither piece moves.
+- The winner may kick in the same turn if its team has not kicked yet: it is a carrier that moved and then kicks. It cannot move again, and a team that has already kicked gets no second kick.
 - Each such move gets one tackle, so several pieces can tackle in one turn until one succeeds.
 - A carrier moving next to opponents triggers nothing, and a piece that stays still does not tackle. A piece already adjacent can tackle by moving to another adjacent cell.
-- Example: Away's carrier is on d5. A Home piece moves from b4 to c4, which is adjacent to d5, and contests Strength 5 against 5.
+- Example: Away's carrier is on d5. A Home piece moves from b4 to c4, which is adjacent to d5, and contests Strength 5 against 5. If it wins and Home has not kicked this turn, it may kick from c4.
 
 ### 7.2 Other ways to gain the ball
 
@@ -262,16 +267,17 @@ The piece trying to take the ball wins with probability `A / (A + B)`, where A i
 
 The stat is Strength, or Save/Reach for a keeper in its own goal zone (4.2). A kicking keeper in its own zone therefore uses Save/Reach as B.
 
-- The roll uses a seeded 32-bit xorshift whose state is part of the match state: `x ^= x << 13; x ^= x >> 17; x ^= x << 5`, with seed 0 replaced by 1. The new `x` gives `roll = x % (A + B)`, and the taker wins if `roll < A`. One contest uses one roll. The state is never reset during a match.
+- The roll uses a seeded xorshift whose state `x` is an unsigned 32-bit integer (C# `uint`) held in the match state: `x ^= x << 13; x ^= x >> 17; x ^= x << 5`, with seed 0 replaced by 1. The new `x` gives `roll = x % (A + B)`, and the taker wins if `roll < A`. One contest uses one roll. The state is never reset during a match.
 - Example: a keeper with Save 7 against a kicker with Strength 5 saves when `roll` is 0–6 out of 0–11 (58%).
 
 ## 8. Kickoff
 
 ### 8.1 Who kicks off
 
-Home kicks off the first half, Away kicks off the second, and after a goal the team that did not just play kicks off.
+Home kicks off the first half, Away kicks off the second, and after a goal during a half the team that did not just play kicks off.
 
 - The team kicking off has the ball and takes the turn.
+- Half time overrides the goal restart: Away kicks off the second half whoever scored or played last, so Away takes both turn 20 and turn 21.
 - Example: Home scores on turn 7. Away takes turn 8 from its kickoff positions.
 
 ### 8.2 Positions
@@ -304,9 +310,9 @@ The first turn after any kickoff is a kickoff turn. Without this, the kickoff te
 
 ### 9.1 Length
 
-A match is two halves of 20 turns each, 10 per team, with turns always alternating.
+A match is two halves of 20 turns each, 10 per team, with turns alternating within each half.
 
-- Home takes the odd turns in the first half (1–19); Away takes the odd turns in the second (21–39).
+- Home takes the odd turns in the first half (1–19); Away takes the odd turns in the second (21–39). The only place a team plays twice in a row is half time (Away, turns 20 and 21).
 - Example: the HUD reads "Half 1, turn 10 of 10" for Away on match turn 20.
 
 ### 9.2 Half time and full time
@@ -323,7 +329,8 @@ A goal is scored only by a kick that enters a goal cell (6.3), and it ends the t
 - Remaining moves are forfeited, Finish Turn is applied automatically, and the next turn is a kickoff (8).
 - Carrying the ball never scores: outfield pieces cannot enter goal cells, and a keeper moving in its own goal cells with the ball concedes nothing.
 - A ball entering a goal cell from any side counts, including along the goal line from a corner.
-- Own goals count for the other team. Turns still alternate, so the team that benefited kicks off.
+- Own goals count for the other team. Turns still alternate within the half, so the team that benefited kicks off (after turn 20, Away kicks off regardless).
+- Example: the Home keeper on b1 kicks east, byte 64, distance 1, into c1. The keeper is no longer on a cell the ball enters, so it is an Away goal.
 - Example: a carrier on a8 kicks east, byte 64, distance 1, into b8. With no keeper in reach it is a Home goal.
 
 ### 9.4 Result
