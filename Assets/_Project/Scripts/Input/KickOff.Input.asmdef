@@ -1,0 +1,5 @@
+{
+    "name": "KickOff.Input",
+    "rootNamespace": "KickOff.Input",
+    "references": [ "KickOff.Core", "Unity.InputSystem" ]
+}

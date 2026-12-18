@@ -1,0 +1,6 @@
+{
+    "name": "KickOff.Core",
+    "rootNamespace": "KickOff.Core",
+    "references": [],
+    "noEngineReferences": true
+}

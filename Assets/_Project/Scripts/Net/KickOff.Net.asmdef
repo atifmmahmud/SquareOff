@@ -1,0 +1,5 @@
+{
+    "name": "KickOff.Net",
+    "rootNamespace": "KickOff.Net",
+    "references": [ "KickOff.Core" ]
+}
