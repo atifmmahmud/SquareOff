@@ -7,32 +7,47 @@ namespace KickOff.App
 {
     /// <summary>
     /// Turns a press on the pitch into a selection or a move, then redraws the board.
-    /// The rules are all in Core: this only passes things along.
+    /// The rules are all in Core: this only passes things along to the <see cref="Match"/>.
     /// </summary>
     public sealed class MatchController
     {
-        private readonly MatchState _state;
+        private readonly Match _match;
         private readonly BoardView _view;
         private readonly PieceSelection _selection = new PieceSelection();
 
-        public MatchController(MatchState state, BoardView view)
+        public MatchController(Match match, BoardView view)
         {
-            _state = state ?? throw new ArgumentNullException(nameof(state));
+            _match = match ?? throw new ArgumentNullException(nameof(match));
             _view = view != null ? view : throw new ArgumentNullException(nameof(view));
-            _view.Show(_state);
+            _view.Show(_match.State);
         }
 
         /// <param name="cell">The pressed cell, or null for a press off the pitch.</param>
         public void Press(Cell? cell)
         {
-            MoveCommand? move = _selection.Press(_state, cell);
+            MoveCommand? move = _selection.Press(_match.State, cell);
             if (move.HasValue)
             {
-                move.Value.Apply(_state);
-                _view.Show(_state);
+                _match.Move(move.Value);
+                _view.Show(_match.State);
             }
 
-            _view.ShowSelection(_selection.Selected?.Cell, _selection.Destinations);
+            ShowSelection();
         }
+
+        /// <summary>Ends the turn and passes play. Does nothing once the match is over.</summary>
+        public void FinishTurn()
+        {
+            if (_match.State.IsMatchOver)
+                return;
+
+            _selection.Clear();
+            _match.FinishTurn();
+            _view.Show(_match.State);
+            ShowSelection();
+        }
+
+        private void ShowSelection() =>
+            _view.ShowSelection(_selection.Selected?.Cell, _selection.Destinations);
     }
 }

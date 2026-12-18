@@ -85,7 +85,7 @@ Done when, per task:
 |---|---|---|---|---|
 | KO-013 | DEV | Movement rules: side and forward limits, occupancy, goal-cell restrictions, tests | gameplay-dev | KO-010 |
 | KO-014 | DEV/UX | Select and move: pointer select, highlight valid cells, place and lock, moved state | gameplay-dev | KO-011, KO-013 |
-| KO-015 | DEV | Turn state machine and `TurnBatch` command log (hot-seat uses the same path online will) | gameplay-dev | KO-013 |
+| KO-015 | DEV | Turn state machine and `TurnBatch` command log (hot-seat uses the same path online will) | gameplay-dev | KO-013, KO-014 |
 | KO-016 | DEV | Trajectory marker: spins around carrier, speed from Kick Accuracy, direction quantised to a byte | gameplay-dev | KO-014 |
 | KO-017 | DEV/UI | Charge kick: tap vs hold, bar ceiling from Shot Power, modulus cycle, power quantised to a byte | gameplay-dev | KO-016 |
 | KO-018 | DEV | Kick resolution: direction + power → cell path (grid traversal), loose ball, out of bounds per RULES.md, tests | gameplay-dev | KO-015, KO-017 |
