@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<meta name="theme-color" content="#1c1c1c" />
+	<title>KickOff · Albissus</title>
+	<meta name="description" content="KickOff is a turn-based five-a-side grid football game by Albissus, in development. An early preview runs in your browser." />
+	<link rel="canonical" href="https://albissus.ca/kickoff/" />
+	<link rel="icon" href="TemplateData/favicon.ico" sizes="any" />
+	<link rel="icon" type="image/png" href="TemplateData/albissus-dots.png" />
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet" />
+	<link rel="stylesheet" href="TemplateData/style.css" />
+
+	<!-- Open Graph -->
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content="Albissus" />
+	<meta property="og:title" content="KickOff · Albissus" />
+	<meta property="og:description" content="A turn-based five-a-side football game on a 6 by 8 grid, in development." />
+	<meta property="og:url" content="https://albissus.ca/kickoff/" />
+	<meta property="og:image" content="https://albissus.ca/img/albissus-dots.png" />
+	<meta property="og:locale" content="en_CA" />
+	<meta name="twitter:card" content="summary" />
+</head>
+<body>
+
+	<a class="skip-link" href="#app">Skip to the game</a>
+
+	<header class="site-header">
+		<div class="site-header__inner">
+			<div class="brand-group">
+				<a href="https://albissus.ca/" class="brand" aria-label="Albissus home">
+					<span class="brand__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+					<span class="brand__word">albissus</span>
+				</a>
+				<span class="brand__crumb" aria-hidden="true">/</span>
+				<span class="brand__product">kickoff</span>
+			</div>
+			<button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="siteNav">
+				<span></span><span></span><span></span>
+				<span class="visually-hidden">Menu</span>
+			</button>
+			<nav class="site-nav" id="siteNav">
+				<a href="#about">About</a>
+				<a href="https://albissus.ca/#work">What we do</a>
+				<a href="https://albissus.ca/#contact" class="site-nav__cta">Get in touch</a>
+			</nav>
+		</div>
+	</header>
+
+	<main id="main">
+
+		<!-- Game -->
+		<section id="app" class="stage">
+			<div class="chalk" aria-hidden="true"></div>
+			<div class="stage__inner">
+				<div class="stage__head">
+					<div>
+						<p class="eyebrow">Web game &nbsp;·&nbsp; Turn-based football</p>
+						<h1 class="stage__title">KickOff <span class="preview-pill">Early preview</span></h1>
+						<p class="stage__lede">This preview can't be played yet. The board and the gameplay are in development.</p>
+					</div>
+					<div class="stage__actions">
+						<a href="#about" class="btn btn--ghost">How it will play</a>
+						<button type="button" class="btn btn--primary" id="fullscreenButton" disabled>Fullscreen</button>
+					</div>
+				</div>
+
+				<div class="frame" id="unity-container">
+					<canvas id="unity-canvas" tabindex="-1" aria-label="KickOff game view"></canvas>
+
+					<div class="loader" id="unity-loading">
+						<span class="loader__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+						<p class="loader__label">Loading KickOff</p>
+						<div class="loader__bar" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="unity-progress">
+							<div class="loader__fill" id="unity-progress-fill"></div>
+						</div>
+						<p class="loader__pct" id="unity-progress-text">0%</p>
+					</div>
+
+					<div class="banner" id="unity-warning" role="status" aria-live="polite"></div>
+				</div>
+			</div>
+		</section>
+
+		<!-- About -->
+		<section id="about" class="section section--paper">
+			<div class="section__inner">
+				<p class="eyebrow eyebrow--dark">About KickOff</p>
+				<h2 class="section__title">Five-a-side football, played one turn at a time.</h2>
+				<p class="section__lede">KickOff is a turn-based football game for two teams of five on a 6 by 8 grid. On your turn you move your pieces, make at most one kick and finish the turn. A match is two halves, with ten turns per team in each. This is the game we are building.</p>
+
+				<div class="grid grid--3">
+					<article class="card">
+						<div class="card__mark card__mark--home" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>
+						</div>
+						<h3 class="card__title">Move</h3>
+						<p class="card__text">Move each piece at most once a turn, within its sideways and forward range. Pieces can jump over others, and a move is final: there is no undo.</p>
+					</article>
+					<article class="card">
+						<div class="card__mark card__mark--away" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="17" r="3"/><path d="M9.5 14.5L20 4M20 4h-5M20 4v5"/></svg>
+						</div>
+						<h3 class="card__title">Kick</h3>
+						<p class="card__text">An aim marker circles the ball carrier. Press to lock the direction, then release at once for a short pass or hold to charge a power bar that rises, falls and repeats.</p>
+					</article>
+					<article class="card">
+						<div class="card__mark" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="4"/><circle cx="16" cy="12" r="4"/></svg>
+						</div>
+						<h3 class="card__title">Contest</h3>
+						<p class="card__text">End a move next to the opposing carrier to challenge for the ball. Passes can be intercepted and shots saved. Stronger players win more often, but not every time.</p>
+					</article>
+				</div>
+
+				<div class="controls">
+					<h3 class="controls__title">Planned controls</h3>
+					<dl class="controls__list">
+						<div><dt><kbd>Click</kbd> or <kbd>Tap</kbd> a piece, then a square</dt><dd>Move it there</dd></div>
+						<div><dt><kbd>Press</kbd> as the marker turns</dt><dd>Lock the kick direction</dd></div>
+						<div><dt><kbd>Release</kbd> at once</dt><dd>Short pass, two squares</dd></div>
+						<div><dt><kbd>Hold</kbd>, then release</dt><dd>Charged kick</dd></div>
+						<div><dt><kbd>Finish Turn</kbd></dt><dd>Hand over to your opponent</dd></div>
+						<div><dt><kbd>Fullscreen</kbd></dt><dd>Fill the screen with the game</dd></div>
+					</dl>
+				</div>
+			</div>
+		</section>
+
+	</main>
+
+	<footer class="site-footer">
+		<div class="site-footer__inner">
+			<a href="https://albissus.ca/" aria-label="Albissus home"><img class="site-footer__logo" src="TemplateData/albissus-logo.png" alt="Albissus" width="500" height="500" /></a>
+			<p>&copy; <span id="year"></span> Albissus. All rights reserved. &nbsp;·&nbsp; KickOff v{{{ PRODUCT_VERSION }}} &nbsp;·&nbsp; Fonts: IBM Plex, <a href="TemplateData/IBMPlex-OFL.txt">SIL Open Font License 1.1</a></p>
+		</div>
+	</footer>
+
+	<script>
+		document.getElementById('year').textContent = new Date().getFullYear();
+
+		// Mobile nav, same as albissus.ca
+		var navToggle = document.getElementById('navToggle');
+		var siteNav = document.getElementById('siteNav');
+		navToggle.addEventListener('click', function () {
+			var open = siteNav.classList.toggle('is-open');
+			navToggle.setAttribute('aria-expanded', open);
+		});
+		siteNav.querySelectorAll('a').forEach(function (link) {
+			link.addEventListener('click', function () {
+				siteNav.classList.remove('is-open');
+				navToggle.setAttribute('aria-expanded', 'false');
+			});
+		});
+
+		// ---------------------------------------------------------------- Unity
+		var canvas = document.querySelector('#unity-canvas');
+		var loadingBar = document.querySelector('#unity-loading');
+		var progressBar = document.querySelector('#unity-progress');
+		var progressFill = document.querySelector('#unity-progress-fill');
+		var progressText = document.querySelector('#unity-progress-text');
+		var warningBanner = document.querySelector('#unity-warning');
+		var fullscreenButton = document.querySelector('#fullscreenButton');
+
+		// A long press on the canvas charges a kick, so don't open the browser menu there
+		canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+		// Shows a message over the game. type: 'error' stays on screen, 'warning' fades after 5 s
+		function unityShowBanner(msg, type) {
+			var div = document.createElement('div');
+			div.className = 'banner__msg' + (type === 'error' ? ' banner__msg--error' : '');
+			div.textContent = msg;
+			warningBanner.appendChild(div);
+			warningBanner.classList.add('is-visible');
+			if (type === 'warning') {
+				setTimeout(function () {
+					warningBanner.removeChild(div);
+					if (!warningBanner.children.length) warningBanner.classList.remove('is-visible');
+				}, 5000);
+			}
+		}
+
+		var buildUrl = 'Build';
+		var loaderUrl = buildUrl + '/{{{ LOADER_FILENAME }}}';
+		var config = {
+			arguments: [],
+			dataUrl: buildUrl + '/{{{ DATA_FILENAME }}}',
+			frameworkUrl: buildUrl + '/{{{ FRAMEWORK_FILENAME }}}',
+			codeUrl: buildUrl + '/{{{ CODE_FILENAME }}}',
+			streamingAssetsUrl: 'StreamingAssets',
+			companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+			productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+			productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+			showBanner: unityShowBanner,
+		};
+
+		var script = document.createElement('script');
+		script.src = loaderUrl;
+		script.onload = function () {
+			createUnityInstance(canvas, config, function (progress) {
+				var pct = Math.round(progress * 100);
+				progressFill.style.width = pct + '%';
+				progressText.textContent = pct + '%';
+				progressBar.setAttribute('aria-valuenow', pct);
+			}).then(function (unityInstance) {
+				loadingBar.classList.add('is-done');
+				setTimeout(function () { loadingBar.hidden = true; }, 400);
+				fullscreenButton.disabled = false;
+				fullscreenButton.onclick = function () { unityInstance.SetFullscreen(1); };
+			}).catch(function (message) {
+				unityShowBanner('KickOff could not start: ' + message, 'error');
+			});
+		};
+		script.onerror = function () {
+			unityShowBanner('KickOff could not be downloaded. Please check your connection and reload the page.', 'error');
+		};
+		document.body.appendChild(script);
+	</script>
+</body>
+</html>

@@ -61,7 +61,7 @@ namespace KickOff.Editor
             PlayerSettings.WebGL.dataCaching = true;
             PlayerSettings.WebGL.nameFilesAsHashes = false;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
-            PlayerSettings.WebGL.template = "APPLICATION:Default";
+            PlayerSettings.WebGL.template = "PROJECT:Albissus-KickOff";
             AssetDatabase.SaveAssets();
         }
 
@@ -71,6 +71,7 @@ namespace KickOff.Editor
             var camera = new GameObject("Main Camera", typeof(Camera)) { tag = "MainCamera" }.GetComponent<Camera>();
             camera.orthographic = true;
             camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color32(0x0f, 0x51, 0x32, 0xff); // pitch, STYLE.md
             camera.transform.position = new Vector3(0f, 0f, -10f);
 
             if (!EditorSceneManager.SaveScene(scene, BootstrapScenePath))
