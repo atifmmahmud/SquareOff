@@ -54,8 +54,7 @@ namespace KickOff.Tests.EditMode
             Assert.That(_selection.Selected, Is.SameAs(_state.GetPiece(Team.Home, 1)));
         }
 
-        // c4 again, one row past its reach, an opponent, an empty cell.
-        [TestCase("c4")]
+        // One row past its reach, an opponent, an empty cell.
         [TestCase("c7")]
         [TestCase("d8")]
         [TestCase("a1")]
@@ -83,11 +82,66 @@ namespace KickOff.Tests.EditMode
             Press("d8");
             Assert.That(_selection.Selected, Is.Null);
 
-            Press("c4");
-            Press("c6").Value.Apply(_state);
-            Press("c6");
+            Press("b3");
+            Press("b4").Value.Apply(_state);
+            Press("b4");
 
             Assert.That(_selection.Selected, Is.Null);
+        }
+
+        [Test]
+        public void ASecondPressOnTheCarrierStartsAiming()
+        {
+            Press("c4");
+            Assert.That(_selection.IsAiming, Is.False);
+
+            Assert.That(Press("c4"), Is.Null);
+
+            Assert.That(_selection.IsAiming, Is.True);
+            Assert.That(_selection.Selected, Is.SameAs(_state.BallCarrier));
+            Assert.That(_selection.Destinations, Is.Empty);
+        }
+
+        [Test]
+        public void ACarrierThatHasMovedIsTappedTwiceToAim()
+        {
+            Press("c4");
+            Press("c6").Value.Apply(_state);
+
+            Press("c6");
+            Assert.That(_selection.Selected, Is.SameAs(_state.BallCarrier));
+            Assert.That(_selection.Destinations, Is.Empty);
+            Assert.That(_selection.IsAiming, Is.False);
+
+            Press("c6");
+            Assert.That(_selection.IsAiming, Is.True);
+        }
+
+        [Test]
+        public void ASecondPressOnAPieceWithoutTheBallDeselectsIt()
+        {
+            Press("b3");
+            Press("b3");
+
+            Assert.That(_selection.Selected, Is.Null);
+            Assert.That(_selection.IsAiming, Is.False);
+        }
+
+        [Test]
+        public void WhileAimingPressesDoNothingUntilCleared()
+        {
+            Press("c4");
+            Press("c4");
+
+            Assert.That(Press("c6"), Is.Null);
+            Press("b3");
+            Assert.That(_selection.Selected, Is.SameAs(_state.BallCarrier));
+            Assert.That(_selection.IsAiming, Is.True);
+
+            _selection.Clear();
+            Assert.That(_selection.IsAiming, Is.False);
+            Press("b3");
+            Assert.That(_selection.Selected, Is.Not.Null);
         }
 
         [Test]

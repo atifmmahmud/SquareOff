@@ -6,7 +6,7 @@ using UnityEngine;
 namespace KickOff.View
 {
     /// <summary>
-    /// Draws the pitch, the pieces, the ball and the highlights. It only reads the state, and
+    /// Draws the pitch, the pieces, the ball, the highlights and the aim marker. It only reads the state, and
     /// is told which cells to mark. Sprites come from Resources and sorting orders from docs/art/STYLE.md.
     /// </summary>
     public sealed class BoardView : MonoBehaviour
@@ -17,7 +17,19 @@ namespace KickOff.View
         private const int PieceOrder = 30;
         private const int SelectionOrder = 40;
         private const int BallOrder = 50;
+        private const int AimOutlineOrder = 60;
+        private const int AimOrder = 61;
         private const float LineWidth = 0.04f;
+
+        // The aim marker, in units from the carrier's centre: it starts at the edge of the token.
+        private const float AimStart = 0.44f;
+        private const float AimTip = 0.85f;
+        private const float AimShaftWidth = 0.08f;
+        private const float AimTipSide = 0.18f;
+        private const float AimOutline = 0.03f;
+
+        private static readonly Color Ink = new Color32(0x1c, 0x1c, 0x1c, 0xff);
+        private static readonly Color Paper = new Color32(0xfa, 0xfa, 0xf8, 0xff);
 
         // Paper at 18%.
         private static readonly Color Chalk = new Color32(0xfa, 0xfa, 0xf8, 46);
@@ -29,6 +41,7 @@ namespace KickOff.View
         private SpriteRenderer _selection;
         private SpriteRenderer[] _pieces;
         private SpriteRenderer _ball;
+        private Transform _aim;
 
         /// <summary>Puts everything where the state says it is. Call again after the state changes.</summary>
         public void Show(MatchState state)
@@ -81,6 +94,23 @@ namespace KickOff.View
             }
         }
 
+        /// <summary>Draws the aim marker pointing out from a cell. Call after <see cref="Show"/>.</summary>
+        /// <param name="carrier">Null for no marker.</param>
+        /// <param name="direction">0 toward row 8, 64 toward column f, clockwise (RULES.md 5.1).</param>
+        public void ShowAim(Cell? carrier, byte direction)
+        {
+            if (_pieces == null)
+                throw new InvalidOperationException("Show a state before an aim.");
+
+            _aim.gameObject.SetActive(carrier.HasValue);
+            if (!carrier.HasValue)
+                return;
+
+            _aim.localPosition = BoardLayout.CellToWorld(carrier.Value);
+            // Unity turns anticlockwise about z.
+            _aim.localRotation = Quaternion.Euler(0f, 0f, -direction * 360f / 256f);
+        }
+
         private void Create()
         {
             CreatePitch();
@@ -94,6 +124,36 @@ namespace KickOff.View
             _selection = CreateSprite(
                 "Selection", LoadSprite("spr_highlight_selected"), SelectionOrder, Vector2.zero);
             _selection.gameObject.SetActive(false);
+            CreateAim();
+        }
+
+        // A paper arrow with an ink edge, pointing up until ShowAim turns it.
+        private void CreateAim()
+        {
+            _aim = new GameObject("Aim").transform;
+            _aim.SetParent(transform, false);
+
+            Sprite square = LoadSprite("spr_square");
+            var shaftCentre = new Vector2(0f, (AimStart + AimTip) / 2f);
+            var shaft = new Vector2(AimShaftWidth, AimTip - AimStart);
+            var edge = new Vector2(2f * AimOutline, 2f * AimOutline);
+            var tip = new Vector2(AimTipSide, AimTipSide);
+
+            CreateAimPart("Shaft edge", square, AimOutlineOrder, shaftCentre, shaft + edge, 0f, Ink);
+            CreateAimPart("Tip edge", square, AimOutlineOrder, new Vector2(0f, AimTip), tip + edge, 45f, Ink);
+            CreateAimPart("Shaft", square, AimOrder, shaftCentre, shaft, 0f, Paper);
+            CreateAimPart("Tip", square, AimOrder, new Vector2(0f, AimTip), tip, 45f, Paper);
+            _aim.gameObject.SetActive(false);
+        }
+
+        private void CreateAimPart(
+            string objectName, Sprite square, int order, Vector2 centre, Vector2 size, float angle, Color colour)
+        {
+            SpriteRenderer part = CreateSprite(objectName, square, order, centre);
+            part.transform.SetParent(_aim, false);
+            part.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
+            part.transform.localScale = new Vector3(size.x, size.y, 1f);
+            part.color = colour;
         }
 
         private void CreatePitch()
