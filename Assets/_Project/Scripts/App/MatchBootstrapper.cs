@@ -28,6 +28,7 @@ namespace KickOff.App
             var pointer = new GameObject("Pointer").AddComponent<PointerPress>();
             pointer.Pressed += position => _controller.Press(BoardLayout.ScreenToCell(matchCamera, position));
             pointer.Released += _controller.Release;
+            pointer.Cancelled += _controller.CancelPress;
         }
 
         // Input is processed before Update, so a press locks the direction that is on screen.

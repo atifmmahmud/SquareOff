@@ -6,7 +6,7 @@ using UnityEngine;
 namespace KickOff.View
 {
     /// <summary>
-    /// Draws the pitch, the pieces, the ball, the highlights and the aim marker. It only reads the state, and
+    /// Draws the pitch, the pieces, the ball, the highlights, the aim marker and the power bar. It only reads the state, and
     /// is told which cells to mark. Sprites come from Resources and sorting orders from docs/art/STYLE.md.
     /// </summary>
     public sealed class BoardView : MonoBehaviour
@@ -19,7 +19,16 @@ namespace KickOff.View
         private const int BallOrder = 50;
         private const int AimOutlineOrder = 60;
         private const int AimOrder = 61;
+        private const int PowerBackOrder = 70;
+        private const int PowerFillOrder = 71;
+        private const int PowerTickOrder = 72;
         private const float LineWidth = 0.04f;
+
+        // The power bar. Its length is the ceiling, so a stronger kicker has a longer bar.
+        private const float PowerCellWidth = 0.22f;
+        private const float PowerHeight = 0.16f;
+        private const float PowerOffset = 0.62f;
+        private const float PowerEdge = 0.03f;
 
         // The aim marker, in units from the carrier's centre: it starts at the edge of the token.
         private const float AimStart = 0.44f;
@@ -42,6 +51,10 @@ namespace KickOff.View
         private SpriteRenderer[] _pieces;
         private SpriteRenderer _ball;
         private Transform _aim;
+        private Transform _power;
+        private SpriteRenderer _powerBack;
+        private SpriteRenderer _powerFill;
+        private readonly List<SpriteRenderer> _powerTicks = new List<SpriteRenderer>();
 
         /// <summary>Puts everything where the state says it is. Call again after the state changes.</summary>
         public void Show(MatchState state)
@@ -111,6 +124,71 @@ namespace KickOff.View
             _aim.localRotation = Quaternion.Euler(0f, 0f, -direction * 360f / 256f);
         }
 
+        /// <summary>
+        /// Draws the power bar by the carrier, on the side the aim points away from unless
+        /// that is off the pitch. Call after <see cref="Show"/>.
+        /// </summary>
+        /// <param name="carrier">Null for no bar.</param>
+        /// <param name="direction">The aim, as for <see cref="ShowAim"/>.</param>
+        /// <param name="barCells">How full the bar is, in cells.</param>
+        /// <param name="ceilingCells">The length of the whole bar, in cells.</param>
+        public void ShowPower(Cell? carrier, byte direction, float barCells, int ceilingCells)
+        {
+            if (_pieces == null)
+                throw new InvalidOperationException("Show a state before a power bar.");
+
+            _power.gameObject.SetActive(carrier.HasValue);
+            if (!carrier.HasValue)
+                return;
+
+            float width = ceilingCells * PowerCellWidth;
+            Vector2 centre = BoardLayout.CellToWorld(carrier.Value);
+            bool aimsDown = direction > 64 && direction < 192;
+            bool above = carrier.Value.Row == 1 || (aimsDown && carrier.Value.Row < Cell.Rows);
+            float limit = (BoardLayout.Width - width) / 2f - PowerEdge;
+            _power.localPosition = new Vector2(
+                Mathf.Clamp(centre.x, -limit, limit), centre.y + (above ? PowerOffset : -PowerOffset));
+
+            _powerBack.transform.localScale =
+                new Vector3(width + 2f * PowerEdge, PowerHeight + 2f * PowerEdge, 1f);
+
+            float filled = Mathf.Clamp(barCells, 0f, ceilingCells) * PowerCellWidth;
+            _powerFill.transform.localPosition = new Vector2((filled - width) / 2f, 0f);
+            _powerFill.transform.localScale = new Vector3(filled, PowerHeight, 1f);
+
+            // One mark between each pair of cells.
+            while (_powerTicks.Count < ceilingCells - 1)
+                _powerTicks.Add(CreatePowerPart("Mark", PowerTickOrder, Ink));
+
+            for (int i = 0; i < _powerTicks.Count; i++)
+            {
+                bool used = i < ceilingCells - 1;
+                _powerTicks[i].gameObject.SetActive(used);
+                if (!used)
+                    continue;
+
+                _powerTicks[i].transform.localPosition = new Vector2((i + 1) * PowerCellWidth - width / 2f, 0f);
+                _powerTicks[i].transform.localScale = new Vector3(PowerEdge, PowerHeight, 1f);
+            }
+        }
+
+        private void CreatePower()
+        {
+            _power = new GameObject("Power").transform;
+            _power.SetParent(transform, false);
+            _powerBack = CreatePowerPart("Back", PowerBackOrder, Ink);
+            _powerFill = CreatePowerPart("Fill", PowerFillOrder, Paper);
+            _power.gameObject.SetActive(false);
+        }
+
+        private SpriteRenderer CreatePowerPart(string objectName, int order, Color colour)
+        {
+            SpriteRenderer part = CreateSprite(objectName, LoadSprite("spr_square"), order, Vector2.zero);
+            part.transform.SetParent(_power, false);
+            part.color = colour;
+            return part;
+        }
+
         private void Create()
         {
             CreatePitch();
@@ -125,6 +203,7 @@ namespace KickOff.View
                 "Selection", LoadSprite("spr_highlight_selected"), SelectionOrder, Vector2.zero);
             _selection.gameObject.SetActive(false);
             CreateAim();
+            CreatePower();
         }
 
         // A paper arrow with an ink edge, pointing up until ShowAim turns it.

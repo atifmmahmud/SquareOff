@@ -71,8 +71,10 @@ The files are in `Assets/_Project/Art/Placeholder/Resources/Placeholder/`.
 | 40 | selection brackets |
 | 50 | ball |
 | 60, 61 | aim marker: ink edge, then paper |
+| 70, 71, 72 | power bar: ink back, paper fill, ink cell marks |
 
 - The aim marker is an arrow built from `spr_square` (a shaft and a diamond tip), from the edge of the carrier's token to 0.85 units out, turned about the carrier (`BoardView`).
+- The power bar is plain `spr_square` parts by the carrier, 0.22 units per cell of the ceiling, so a stronger kicker has a longer bar (`BoardView`; KO-025 polishes it).
 
 - A carried ball sits at the carrier's position plus (0.28, -0.28), so the piece stays readable. A loose ball sits at the cell centre.
 - Set the camera background to pitch, which hides any hairline between tiles.

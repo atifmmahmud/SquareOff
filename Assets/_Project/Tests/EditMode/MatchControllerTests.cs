@@ -117,22 +117,132 @@ namespace KickOff.Tests.EditMode
             Assert.That(_state.ComputeHash(), Is.EqualTo(before));
         }
 
-        [Test]
-        public void APressLocksTheDirectionUntilReleased()
+        private Transform Bar => _view.transform.Find("Power");
+
+        private float BarFill => Bar.Find("Fill").localScale.x;
+
+        // Taps the carrier twice, lifting both times, then lets the marker turn a quarter circle.
+        private void StartAiming()
         {
             Press("c4");
+            _controller.Release();
             Press("c4");
             _controller.Release();
             _controller.Tick(0.5f);
+        }
 
-            _controller.Press(null);
-            _controller.Tick(0.3f);
-            Assert.That(_controller.AimDirection, Is.EqualTo(64));
-            Assert.That(Marker.gameObject.activeSelf, Is.True);
+        [Test]
+        public void ReleasingTheTapThatStartsAimingDoesNotKick()
+        {
+            Press("c4");
+            _controller.Release();
+            Press("c4");
+            _controller.Tick(0.5f);
 
             _controller.Release();
+
+            Assert.That(_controller.ReadyKick, Is.Null);
             _controller.Tick(0.5f);
             Assert.That(_controller.AimDirection, Is.EqualTo(128));
+            Assert.That(Bar.gameObject.activeSelf, Is.False);
+        }
+
+        [Test]
+        public void ATapAfterAimingLocksTheDirectionAndGivesPowerZero()
+        {
+            StartAiming();
+            uint before = _state.ComputeHash();
+
+            _controller.Press(null);
+            _controller.Tick(0.19f);
+            Assert.That(Bar.gameObject.activeSelf, Is.False);
+            _controller.Release();
+
+            Assert.That(_controller.ReadyKick.Value.Direction, Is.EqualTo(64));
+            Assert.That(_controller.ReadyKick.Value.Power, Is.Zero);
+            Assert.That(Bar.gameObject.activeSelf, Is.True);
+            // The ball waits for KO-018.
+            Assert.That(_state.ComputeHash(), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void HoldingFillsTheBarAndReleasingGivesThatPower()
+        {
+            StartAiming();
+
+            _controller.Press(null);
+            _controller.Tick(0.6f);
+            Assert.That(Bar.gameObject.activeSelf, Is.True);
+            float atFourCells = BarFill;
+            _controller.Release();
+
+            Assert.That(_controller.ReadyKick.Value.Direction, Is.EqualTo(64));
+            Assert.That(_controller.ReadyKick.Value.Power, Is.EqualTo(204));
+
+            // The kick and its bar stay as they were until the next press.
+            _controller.Tick(0.5f);
+            _controller.Release();
+            _controller.CancelPress();
+            Assert.That(_controller.ReadyKick.Value.Power, Is.EqualTo(204));
+            Assert.That(BarFill, Is.EqualTo(atFourCells));
+        }
+
+        [Test]
+        public void ThePressAfterAKickAimsAgainAndItsReleaseDoesNotKick()
+        {
+            StartAiming();
+            _controller.Press(null);
+            _controller.Release();
+
+            _controller.Press(null);
+            _controller.Release();
+
+            Assert.That(_controller.ReadyKick, Is.Null);
+            Assert.That(Bar.gameObject.activeSelf, Is.False);
+            _controller.Tick(0.5f);
+            Assert.That(_controller.AimDirection, Is.EqualTo(128));
+        }
+
+        [Test]
+        public void ACancelledPressDoesNotKickAndKeepsTheDirection()
+        {
+            StartAiming();
+            _controller.Press(null);
+            _controller.Tick(1f);
+
+            _controller.CancelPress();
+            _controller.Release();
+            _controller.Tick(0.5f);
+
+            Assert.That(_controller.ReadyKick, Is.Null);
+            Assert.That(Bar.gameObject.activeSelf, Is.False);
+            Assert.That(_controller.AimDirection, Is.EqualTo(64));
+
+            // The next press charges from the start.
+            _controller.Press(null);
+            _controller.Tick(0.6f);
+            _controller.Release();
+            Assert.That(_controller.ReadyKick.Value.Direction, Is.EqualTo(64));
+            Assert.That(_controller.ReadyKick.Value.Power, Is.EqualTo(204));
+        }
+
+        [Test]
+        public void TheKeepersBarIsLongerThanAnOutfieldPieces()
+        {
+            StartAiming();
+            _controller.Press(null);
+            _controller.Tick(0.4f);
+            float outfield = Bar.Find("Back").localScale.x;
+
+            _controller.FinishTurn();
+            _controller.FinishTurn();
+            _state.GiveBall(_state.GetPiece(Team.Home, 0));
+            Press("c1");
+            Press("c1");
+            _controller.Press(null);
+            _controller.Tick(0.4f);
+
+            Assert.That(Bar.Find("Back").localScale.x, Is.GreaterThan(outfield));
         }
 
         [Test]
@@ -152,9 +262,14 @@ namespace KickOff.Tests.EditMode
         {
             Press("c4");
             Press("c4");
+            _controller.Press(null);
+            _controller.Tick(0.5f);
 
             _controller.FinishTurn();
+            _controller.Release();
 
+            Assert.That(_controller.ReadyKick, Is.Null);
+            Assert.That(Bar.gameObject.activeSelf, Is.False);
             Assert.That(Marker.gameObject.activeSelf, Is.False);
             Assert.That(_controller.AimDirection, Is.Null);
         }
