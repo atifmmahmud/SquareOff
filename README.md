@@ -81,9 +81,9 @@ From the command line (close the Unity Editor first, batchmode can't open a proj
 ./scripts/build-webgl.ps1
 ```
 
-The build goes to `Builds/WebGL/kickoff/` and uses the `Albissus-KickOff` WebGL template.
+The build goes to `Builds/WebGL/kickoff/`. It uses Unity's default page until KO-005 adds the `Albissus-KickOff` WebGL template.
 
-> `scripts/run-tests.ps1` and `scripts/build-webgl.ps1` arrive in task **KO-004**. Until that lands, run the tests from the Test Runner and build from **File > Build Profiles** in the Editor. Both scripts read the `UNITY_EXE` environment variable.
+Both scripts need the `UNITY_EXE` environment variable and the Unity Editor closed. Logs go to `Logs/`.
 
 ## How work is organised
 
