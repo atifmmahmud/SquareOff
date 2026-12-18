@@ -73,13 +73,51 @@ namespace KickOff.Tests.EditMode
         }
 
         [Test]
+        public void MarksTheSelectedCellAndItsDestinationsAndClearsThem()
+        {
+            _view.Show(MatchState.NewMatch(1));
+
+            _view.ShowSelection(Cell.Parse("c4"), new[] { Cell.Parse("c5"), Cell.Parse("c6") });
+
+            Assert.That((Vector2)Sprites("spr_highlight_selected").Single().transform.localPosition,
+                Is.EqualTo(BoardLayout.CellToWorld(Cell.Parse("c4"))));
+            Assert.That(Sprites("spr_highlight_valid").Length, Is.EqualTo(2));
+
+            _view.ShowSelection(null, Array.Empty<Cell>());
+
+            Assert.That(Sprites("spr_highlight_selected"), Is.Empty);
+            Assert.That(Sprites("spr_highlight_valid"), Is.Empty);
+        }
+
+        [Test]
+        public void GreysOnlyAPieceThatHasMoved()
+        {
+            MatchState state = MatchState.NewMatch(1);
+            new MoveCommand(Team.Home, 1, Cell.Parse("b4")).Apply(state);
+
+            _view.Show(state);
+
+            SpriteRenderer[] home = Sprites("spr_piece_home");
+            Assert.That(home.Single(r => r.name == "Home 1").color, Is.Not.EqualTo(Color.white));
+            Assert.That(home.Where(r => r.name != "Home 1").Select(r => r.color), Is.All.EqualTo(Color.white));
+        }
+
+        [Test]
+        public void SelectionBeforeAStateOrWithoutCellsThrows()
+        {
+            Assert.Throws<InvalidOperationException>(() => _view.ShowSelection(null, Array.Empty<Cell>()));
+            _view.Show(MatchState.NewMatch(1));
+            Assert.Throws<ArgumentNullException>(() => _view.ShowSelection(null, null));
+        }
+
+        [Test]
         public void TheMatchSceneIsTheOneThatGetsBuilt()
         {
             string[] built = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
 
             Assert.That(built, Is.EqualTo(new[] { "Assets/_Project/Scenes/Match.unity" }));
             Assert.That(AssetDatabase.GetDependencies(built[0]),
-                Has.Member("Assets/_Project/Scripts/View/MatchBootstrapper.cs"));
+                Has.Member("Assets/_Project/Scripts/App/MatchBootstrapper.cs"));
         }
     }
 }

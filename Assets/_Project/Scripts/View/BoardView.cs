@@ -1,24 +1,32 @@
 using System;
+using System.Collections.Generic;
 using KickOff.Core;
 using UnityEngine;
 
 namespace KickOff.View
 {
     /// <summary>
-    /// Draws the pitch, the pieces and the ball from a <see cref="MatchState"/>. It only reads
-    /// the state. Sprites come from Resources and sorting orders from docs/art/STYLE.md.
+    /// Draws the pitch, the pieces, the ball and the highlights. It only reads the state, and
+    /// is told which cells to mark. Sprites come from Resources and sorting orders from docs/art/STYLE.md.
     /// </summary>
     public sealed class BoardView : MonoBehaviour
     {
         private const int PitchOrder = 0;
         private const int LineOrder = 10;
+        private const int DestinationOrder = 20;
         private const int PieceOrder = 30;
+        private const int SelectionOrder = 40;
         private const int BallOrder = 50;
         private const float LineWidth = 0.04f;
 
         // Paper at 18%.
         private static readonly Color Chalk = new Color32(0xfa, 0xfa, 0xf8, 46);
 
+        // Multiplied into a piece that has used its move.
+        private static readonly Color MovedTint = new Color(0.5f, 0.5f, 0.5f, 1f);
+
+        private readonly List<SpriteRenderer> _destinations = new List<SpriteRenderer>();
+        private SpriteRenderer _selection;
         private SpriteRenderer[] _pieces;
         private SpriteRenderer _ball;
 
@@ -37,10 +45,40 @@ namespace KickOff.View
                 SpriteRenderer view = _pieces[i];
                 view.name = $"{piece.Team} {piece.Slot}";
                 view.sprite = LoadSprite(PieceSpriteName(piece));
+                view.color = piece.HasMoved ? MovedTint : Color.white;
                 view.transform.localPosition = BoardLayout.CellToWorld(piece.Cell);
             }
 
             _ball.transform.localPosition = BoardLayout.BallPosition(state);
+        }
+
+        /// <summary>Marks the selected cell and the cells it may go to. Call after <see cref="Show"/>.</summary>
+        /// <param name="selected">Null for no selection.</param>
+        /// <param name="destinations">The cells to dot, as Core gave them.</param>
+        public void ShowSelection(Cell? selected, IReadOnlyList<Cell> destinations)
+        {
+            if (destinations == null)
+                throw new ArgumentNullException(nameof(destinations));
+            if (_pieces == null)
+                throw new InvalidOperationException("Show a state before a selection.");
+
+            _selection.gameObject.SetActive(selected.HasValue);
+            if (selected.HasValue)
+                _selection.transform.localPosition = BoardLayout.CellToWorld(selected.Value);
+
+            while (_destinations.Count < destinations.Count)
+            {
+                _destinations.Add(CreateSprite(
+                    "Destination", LoadSprite("spr_highlight_valid"), DestinationOrder, Vector2.zero));
+            }
+
+            for (int i = 0; i < _destinations.Count; i++)
+            {
+                bool used = i < destinations.Count;
+                _destinations[i].gameObject.SetActive(used);
+                if (used)
+                    _destinations[i].transform.localPosition = BoardLayout.CellToWorld(destinations[i]);
+            }
         }
 
         private void Create()
@@ -53,6 +91,9 @@ namespace KickOff.View
                 _pieces[i] = CreateSprite("Piece", null, PieceOrder, Vector2.zero);
 
             _ball = CreateSprite("Ball", LoadSprite("spr_ball"), BallOrder, Vector2.zero);
+            _selection = CreateSprite(
+                "Selection", LoadSprite("spr_highlight_selected"), SelectionOrder, Vector2.zero);
+            _selection.gameObject.SetActive(false);
         }
 
         private void CreatePitch()

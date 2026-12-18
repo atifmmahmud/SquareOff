@@ -1,4 +1,4 @@
-using KickOff.View;
+using KickOff.App;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
