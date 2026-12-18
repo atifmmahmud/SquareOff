@@ -19,6 +19,7 @@ namespace KickOff.View
         private const int BallOrder = 50;
         private const int AimOutlineOrder = 60;
         private const int AimOrder = 61;
+        private const int AimIllegalOrder = 62;
         private const int PowerBackOrder = 70;
         private const int PowerFillOrder = 71;
         private const int PowerTickOrder = 72;
@@ -36,12 +37,15 @@ namespace KickOff.View
         private const float AimShaftWidth = 0.08f;
         private const float AimTipSide = 0.18f;
         private const float AimOutline = 0.03f;
+        private const float AimIllegalScale = 0.7f;
 
         private static readonly Color Ink = new Color32(0x1c, 0x1c, 0x1c, 0xff);
         private static readonly Color Paper = new Color32(0xfa, 0xfa, 0xf8, 0xff);
 
         // Paper at 18%.
         private static readonly Color Chalk = new Color32(0xfa, 0xfa, 0xf8, 46);
+
+        private static readonly Color Invalid = new Color32(0xf8, 0x71, 0x71, 0xff);
 
         // Multiplied into a piece that has used its move.
         private static readonly Color MovedTint = new Color(0.5f, 0.5f, 0.5f, 1f);
@@ -51,6 +55,8 @@ namespace KickOff.View
         private SpriteRenderer[] _pieces;
         private SpriteRenderer _ball;
         private Transform _aim;
+        private readonly List<SpriteRenderer> _aimFill = new List<SpriteRenderer>();
+        private SpriteRenderer _aimIllegal;
         private Transform _power;
         private SpriteRenderer _powerBack;
         private SpriteRenderer _powerFill;
@@ -110,16 +116,24 @@ namespace KickOff.View
         /// <summary>Draws the aim marker pointing out from a cell. Call after <see cref="Show"/>.</summary>
         /// <param name="carrier">Null for no marker.</param>
         /// <param name="direction">0 toward row 8, 64 toward column f, clockwise (RULES.md 5.1).</param>
-        public void ShowAim(Cell? carrier, byte direction)
+        /// <param name="illegal">
+        /// True if the kick would not be allowed: the arrow turns red and a cross, which does
+        /// not rely on colour, covers the carrier.
+        /// </param>
+        public void ShowAim(Cell? carrier, byte direction, bool illegal = false)
         {
             if (_pieces == null)
                 throw new InvalidOperationException("Show a state before an aim.");
 
             _aim.gameObject.SetActive(carrier.HasValue);
+            _aimIllegal.gameObject.SetActive(carrier.HasValue && illegal);
             if (!carrier.HasValue)
                 return;
 
             _aim.localPosition = BoardLayout.CellToWorld(carrier.Value);
+            _aimIllegal.transform.localPosition = _aim.localPosition;
+            foreach (SpriteRenderer part in _aimFill)
+                part.color = illegal ? Invalid : Paper;
             // Unity turns anticlockwise about z.
             _aim.localRotation = Quaternion.Euler(0f, 0f, -direction * 360f / 256f);
         }
@@ -223,6 +237,11 @@ namespace KickOff.View
             CreateAimPart("Shaft", square, AimOrder, shaftCentre, shaft, 0f, Paper);
             CreateAimPart("Tip", square, AimOrder, new Vector2(0f, AimTip), tip, 45f, Paper);
             _aim.gameObject.SetActive(false);
+
+            _aimIllegal = CreateSprite(
+                "Aim illegal", LoadSprite("spr_highlight_invalid"), AimIllegalOrder, Vector2.zero);
+            _aimIllegal.transform.localScale = new Vector3(AimIllegalScale, AimIllegalScale, 1f);
+            _aimIllegal.gameObject.SetActive(false);
         }
 
         private void CreateAimPart(
@@ -233,6 +252,8 @@ namespace KickOff.View
             part.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
             part.transform.localScale = new Vector3(size.x, size.y, 1f);
             part.color = colour;
+            if (order == AimOrder)
+                _aimFill.Add(part);
         }
 
         private void CreatePitch()
