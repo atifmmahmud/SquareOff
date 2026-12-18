@@ -1,0 +1,18 @@
+{
+  "env": {
+    "UNITY_EXE": "C:/Program Files/Unity/Hub/Editor/6000.0.69f1/Editor/Unity.exe"
+  },
+  "permissions": {
+    "additionalDirectories": ["D:/Career/Albissus/albissus.github.io"],
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push origin main*)",
+      "Bash(git push origin develop*)",
+      "Bash(git reset --hard*)",
+      "Bash(git tag -d*)",
+      "Bash(gh repo delete*)",
+      "Bash(gh release delete*)"
+    ]
+  }
+}
