@@ -141,66 +141,116 @@ namespace KickOff.Tests.EditMode
 
             _controller.Release();
 
-            Assert.That(_controller.ReadyKick, Is.Null);
+            Assert.That(_match.TurnKick, Is.Null);
             _controller.Tick(0.5f);
             Assert.That(_controller.AimDirection, Is.EqualTo(128));
             Assert.That(Bar.gameObject.activeSelf, Is.False);
         }
 
+        private Transform Cross => _view.transform.Find("Aim illegal");
+
+        private Vector2 BallAt => _view.GetComponentsInChildren<SpriteRenderer>()
+            .Single(renderer => renderer.sprite.name == "spr_ball")
+            .transform.localPosition;
+
         [Test]
-        public void ATapAfterAimingLocksTheDirectionAndGivesPowerZero()
+        public void ATapAfterAimingKicksTwoCells()
         {
             StartAiming();
-            uint before = _state.ComputeHash();
 
             _controller.Press(null);
             _controller.Tick(0.19f);
             Assert.That(Bar.gameObject.activeSelf, Is.False);
             _controller.Release();
 
-            Assert.That(_controller.ReadyKick.Value.Direction, Is.EqualTo(64));
-            Assert.That(_controller.ReadyKick.Value.Power, Is.Zero);
-            Assert.That(Bar.gameObject.activeSelf, Is.True);
-            // The ball waits for KO-018.
-            Assert.That(_state.ComputeHash(), Is.EqualTo(before));
+            Assert.That(_match.TurnKick.Value.Direction, Is.EqualTo(64));
+            Assert.That(_match.TurnKick.Value.Power, Is.Zero);
+            Assert.That(_state.BallCarrier, Is.Null);
+            Assert.That(_state.BallCell, Is.EqualTo(Cell.Parse("e4")));
+            Assert.That(BallAt, Is.EqualTo(BoardLayout.CellToWorld(Cell.Parse("e4"))));
+            Assert.That(Marker.gameObject.activeSelf, Is.False);
+            Assert.That(Bar.gameObject.activeSelf, Is.False);
+            Assert.That(_controller.AimDirection, Is.Null);
         }
 
         [Test]
-        public void HoldingFillsTheBarAndReleasingGivesThatPower()
+        public void HoldingFillsTheBarAndReleasingKicksThatFar()
         {
             StartAiming();
 
             _controller.Press(null);
             _controller.Tick(0.6f);
             Assert.That(Bar.gameObject.activeSelf, Is.True);
-            float atFourCells = BarFill;
             _controller.Release();
 
-            Assert.That(_controller.ReadyKick.Value.Direction, Is.EqualTo(64));
-            Assert.That(_controller.ReadyKick.Value.Power, Is.EqualTo(204));
-
-            // The kick and its bar stay as they were until the next press.
-            _controller.Tick(0.5f);
-            _controller.Release();
-            _controller.CancelPress();
-            Assert.That(_controller.ReadyKick.Value.Power, Is.EqualTo(204));
-            Assert.That(BarFill, Is.EqualTo(atFourCells));
+            Assert.That(_match.TurnKick.Value.Power, Is.EqualTo(204));
+            // Four cells from c4 toward column f stop at the edge (RULES.md 6.4).
+            Assert.That(_state.BallCell, Is.EqualTo(Cell.Parse("f4")));
+            Assert.That(Bar.gameObject.activeSelf, Is.False);
         }
 
         [Test]
-        public void ThePressAfterAKickAimsAgainAndItsReleaseDoesNotKick()
+        public void AfterTheKickTheOtherPiecesStillMoveButNobodyAimsAgain()
         {
             StartAiming();
             _controller.Press(null);
             _controller.Release();
 
+            Press("d3");
+            Press("e4");
+            Press("e4");
+            Press("e4");
+
+            Assert.That(_state.BallCarrier, Is.SameAs(_state.GetPiece(Team.Home, 3)));
+            Assert.That(Marker.gameObject.activeSelf, Is.False);
+            Press("c4");
+            Assert.That(Shown("spr_highlight_selected"), Is.Zero);
+
+            _controller.FinishTurn();
+            Assert.That(_match.Log[0].MovesBeforeKick, Is.Zero);
+            Assert.That(_match.Log[0].Moves.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AnIllegalKickIsMarkedAndTheReleaseStartsTheMarkerAgain()
+        {
+            // North from c6 on the kickoff turn reaches the Away goal at any length over 1.
+            Press("c4");
+            Press("c6");
+            Press("c6");
+            Press("c6");
+            Assert.That(Cross.gameObject.activeSelf, Is.False);
+            uint before = _state.ComputeHash();
+
             _controller.Press(null);
+            _controller.Tick(0.19f);
+            Assert.That(Cross.gameObject.activeSelf, Is.True);
             _controller.Release();
 
-            Assert.That(_controller.ReadyKick, Is.Null);
+            Assert.That(_state.ComputeHash(), Is.EqualTo(before));
+            Assert.That(_match.TurnKick, Is.Null);
             Assert.That(Bar.gameObject.activeSelf, Is.False);
+            Assert.That(Marker.gameObject.activeSelf, Is.True);
             _controller.Tick(0.5f);
-            Assert.That(_controller.AimDirection, Is.EqualTo(128));
+            Assert.That(_controller.AimDirection, Is.EqualTo(64));
+            Assert.That(Cross.gameObject.activeSelf, Is.False);
+
+            _controller.Press(null);
+            _controller.Release();
+            Assert.That(_match.TurnKick.HasValue, Is.True);
+        }
+
+        [Test]
+        public void TheMarkerIsCrossedWhereTheFirstCellIsOffThePitch()
+        {
+            _state.PlacePiece(_state.GetPiece(Team.Home, 4), Cell.Parse("f4"));
+            Press("f4");
+            Press("f4");
+            Assert.That(Cross.gameObject.activeSelf, Is.False);
+
+            _controller.Tick(0.5f);
+
+            Assert.That(Cross.gameObject.activeSelf, Is.True);
         }
 
         [Test]
@@ -214,7 +264,7 @@ namespace KickOff.Tests.EditMode
             _controller.Release();
             _controller.Tick(0.5f);
 
-            Assert.That(_controller.ReadyKick, Is.Null);
+            Assert.That(_match.TurnKick, Is.Null);
             Assert.That(Bar.gameObject.activeSelf, Is.False);
             Assert.That(_controller.AimDirection, Is.EqualTo(64));
 
@@ -222,8 +272,8 @@ namespace KickOff.Tests.EditMode
             _controller.Press(null);
             _controller.Tick(0.6f);
             _controller.Release();
-            Assert.That(_controller.ReadyKick.Value.Direction, Is.EqualTo(64));
-            Assert.That(_controller.ReadyKick.Value.Power, Is.EqualTo(204));
+            Assert.That(_match.TurnKick.Value.Direction, Is.EqualTo(64));
+            Assert.That(_match.TurnKick.Value.Power, Is.EqualTo(204));
         }
 
         [Test]
@@ -268,7 +318,7 @@ namespace KickOff.Tests.EditMode
             _controller.FinishTurn();
             _controller.Release();
 
-            Assert.That(_controller.ReadyKick, Is.Null);
+            Assert.That(_match.Log[0].Kick, Is.Null);
             Assert.That(Bar.gameObject.activeSelf, Is.False);
             Assert.That(Marker.gameObject.activeSelf, Is.False);
             Assert.That(_controller.AimDirection, Is.Null);

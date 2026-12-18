@@ -6,7 +6,7 @@ namespace KickOff.Core
     /// <summary>
     /// A match in play: the turn state machine and the log of finished turns. It is the only
     /// way to change a <see cref="MatchState"/> from outside Core. The team at this screen
-    /// acts one command at a time with <see cref="Move"/> and <see cref="FinishTurn"/>; a
+    /// acts one command at a time with <see cref="Move"/>, <see cref="Kick"/> and <see cref="FinishTurn"/>; a
     /// turn made elsewhere arrives whole through <see cref="Apply"/>. Both run the same
     /// commands, so the seed and the log reproduce the match.
     /// </summary>
@@ -16,6 +16,10 @@ namespace KickOff.Core
 
         // The moves of the turn in progress.
         private readonly List<MoveCommand> _moves = new List<MoveCommand>();
+
+        // The kick of the turn in progress, and how many of its moves came before it.
+        private KickCommand? _kick;
+        private int _movesBeforeKick;
 
         /// <summary>A match at its first kickoff.</summary>
         public Match(uint seed)
@@ -34,6 +38,9 @@ namespace KickOff.Core
 
         /// <summary>The finished turns, oldest first.</summary>
         public IReadOnlyList<TurnBatch> Log { get; }
+
+        /// <summary>The kick of the turn in progress, or null.</summary>
+        public KickCommand? TurnKick => _kick;
 
         /// <summary>A new match with these turns applied in order.</summary>
         /// <exception cref="InvalidOperationException">A turn is illegal where it comes.</exception>
@@ -57,6 +64,16 @@ namespace KickOff.Core
             return result;
         }
 
+        /// <summary>Kicks the ball for good and adds the kick to the turn in progress.</summary>
+        /// <exception cref="InvalidOperationException">The kick is illegal. Nothing changes.</exception>
+        public KickResult Kick(KickCommand kick)
+        {
+            KickResult result = kick.Apply(State);
+            _kick = kick;
+            _movesBeforeKick = _moves.Count;
+            return result;
+        }
+
         /// <summary>Ends the turn, adds it to the log and passes play.</summary>
         /// <returns>The finished turn, which is what online play sends.</returns>
         /// <exception cref="InvalidOperationException">The match is over.</exception>
@@ -65,14 +82,16 @@ namespace KickOff.Core
             if (State.IsMatchOver)
                 throw new InvalidOperationException("The match is over.");
 
-            // KO-018: a turn with a kick is made with the kick and the moves before it.
-            var turn = new TurnBatch(_moves);
+            TurnBatch turn = _kick.HasValue
+                ? new TurnBatch(_moves, _kick.Value, _movesBeforeKick)
+                : new TurnBatch(_moves);
 
             // KO-022: the surrounded carrier turnover (RULES.md 7.3) is resolved here,
             // while TeamToPlay is still the team finishing.
             State.PassPlay();
 
             _moves.Clear();
+            _kick = null;
             _log.Add(turn);
             return turn;
         }
@@ -86,7 +105,7 @@ namespace KickOff.Core
         {
             if (turn == null)
                 throw new ArgumentNullException(nameof(turn));
-            if (_moves.Count > 0)
+            if (_moves.Count > 0 || _kick.HasValue)
                 throw new InvalidOperationException("A turn is already in progress.");
 
             // A copy has the same random state, so it succeeds or fails exactly as this match would.
@@ -99,7 +118,7 @@ namespace KickOff.Core
             for (int i = 0; i <= turn.Moves.Count; i++)
             {
                 if (turn.Kick.HasValue && turn.MovesBeforeKick == i)
-                    turn.Kick.Value.Apply(State);
+                    Kick(turn.Kick.Value);
                 if (i < turn.Moves.Count)
                     Move(turn.Moves[i]);
             }

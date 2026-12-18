@@ -60,7 +60,7 @@
 					<div>
 						<p class="eyebrow">Web game &nbsp;·&nbsp; Turn-based football</p>
 						<h1 class="stage__title">KickOff <span class="preview-pill">Early preview</span></h1>
-						<p class="stage__lede">In this preview you can move the gold team's pieces, once each, and aim and power up a kick with the ball carrier. The ball doesn't fly yet, and there is no turn passing or scoring, so it can't be played as a match. Once you start aiming you can't move any more pieces. Reload the page to start again.</p>
+						<p class="stage__lede">In this preview you can play the gold team's first turn: move its pieces, once each, and make one kick with the ball carrier. A piece where the ball stops takes it. There are no interceptions, saves, goals or turn passing yet, so it can't be played as a match. Once you start aiming you can't move pieces until you have kicked. Reload the page to start again.</p>
 					</div>
 					<div class="stage__actions">
 						<a href="#about" class="btn btn--ghost">How it will play</a>
@@ -83,7 +83,7 @@
 					<div class="banner" id="unity-warning" role="status" aria-live="polite"></div>
 				</div>
 
-				<p class="stage__note" id="mobileNote" hidden>On a phone or tablet, tap a gold piece, then a marked square, to move it. Tap the ball carrier twice to aim, then press and release, or hold to power up. The ball doesn't fly yet, and the rest of the game can't be played.</p>
+				<p class="stage__note" id="mobileNote" hidden>On a phone or tablet, tap a gold piece, then a marked square, to move it. Tap the ball carrier twice to aim, then press and release, or hold to power up, to kick it. Only the gold team's first turn can be played.</p>
 			</div>
 		</section>
 
@@ -124,8 +124,9 @@
 						<div><dt><kbd>Click</kbd> or <kbd>Tap</kbd> a piece, then a square</dt><dd>Move it there (in this preview, gold pieces only)</dd></div>
 						<div><dt><kbd>Click</kbd> or <kbd>Tap</kbd> the ball carrier twice</dt><dd>Start aiming</dd></div>
 						<div><dt><kbd>Press</kbd> as the marker turns</dt><dd>Lock the kick direction</dd></div>
-						<div><dt><kbd>Release</kbd> at once</dt><dd>Short pass, two squares (in this preview the ball stays put)</dd></div>
-						<div><dt><kbd>Hold</kbd>, then release</dt><dd>Charged kick (in this preview the ball stays put; press again to aim again)</dd></div>
+						<div><dt><kbd>Release</kbd> at once</dt><dd>Short pass, two squares</dd></div>
+						<div><dt><kbd>Hold</kbd>, then release</dt><dd>Charged kick</dd></div>
+						<div><dt>A red cross on the carrier</dt><dd>That kick isn't allowed: it would leave the pitch at once, or reach the blue goal on the first turn. Releasing does nothing and the marker turns again</dd></div>
 						<div><dt><kbd>Finish Turn</kbd></dt><dd>Hand over to your opponent (not yet)</dd></div>
 					</dl>
 				</div>
