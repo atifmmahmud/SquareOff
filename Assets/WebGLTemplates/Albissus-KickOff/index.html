@@ -82,6 +82,8 @@
 
 					<div class="banner" id="unity-warning" role="status" aria-live="polite"></div>
 				</div>
+
+				<p class="stage__note" id="mobileNote" hidden>On a phone or tablet, this preview shows a plain green screen with nothing to tap yet.</p>
 			</div>
 		</section>
 
@@ -124,7 +126,6 @@
 						<div><dt><kbd>Release</kbd> at once</dt><dd>Short pass, two squares</dd></div>
 						<div><dt><kbd>Hold</kbd>, then release</dt><dd>Charged kick</dd></div>
 						<div><dt><kbd>Finish Turn</kbd></dt><dd>Hand over to your opponent</dd></div>
-						<div><dt><kbd>Fullscreen</kbd></dt><dd>Fill the screen with the game</dd></div>
 					</dl>
 				</div>
 			</div>
@@ -196,6 +197,10 @@
 			productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
 			showBanner: unityShowBanner,
 		};
+
+		if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+			document.getElementById('mobileNote').hidden = false;
+		}
 
 		var script = document.createElement('script');
 		script.src = loaderUrl;

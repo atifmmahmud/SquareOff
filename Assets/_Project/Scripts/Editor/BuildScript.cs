@@ -54,6 +54,7 @@ namespace KickOff.Editor
 
         private static void ApplySettings()
         {
+            PlayerSettings.companyName = "Albissus";
             PlayerSettings.productName = "KickOff";
             // GitHub Pages sends no Content-Encoding header, so the loader has to decompress.
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;

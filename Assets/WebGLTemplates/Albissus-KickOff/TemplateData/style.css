@@ -311,6 +311,7 @@ img { max-width: 100%; display: block; }
 	transition: opacity 0.4s ease;
 }
 .loader.is-done { opacity: 0; pointer-events: none; }
+.loader[hidden] { display: none; }
 
 .loader__dots { display: inline-flex; gap: 10px; }
 .loader__dots i {
@@ -546,8 +547,8 @@ kbd {
 	height: calc(var(--cell) * 4);
 	border: 1px solid var(--pitch-line);
 }
-.chalk::before { left: calc(var(--cell) / -2 - 1px); border-right: 0; }
-.chalk::after  { right: calc(var(--cell) / -2 - 1px); border-left: 0; }
+.chalk::before { left: calc(var(--cell) / -2 - 1px); border-right: 0; border-color: var(--home); }
+.chalk::after  { right: calc(var(--cell) / -2 - 1px); border-left: 0; border-color: var(--away); }
 
 .stage .eyebrow { color: var(--gold-on-pitch); }
 .stage .btn--ghost:hover { border-color: var(--gold-on-pitch); color: var(--gold-on-pitch); }
@@ -631,5 +632,13 @@ kbd {
 	.frame {
 		aspect-ratio: 9 / 16;
 		width: min(100%, calc((100svh - var(--header-h) - 2rem) * 9 / 16));
+	}
+}
+
+/* Landscape phones: fit the frame to the short screen instead of holding it at 640px wide */
+@media (max-height: 500px) and (orientation: landscape) {
+	.frame {
+		min-width: 0;
+		width: min(100%, calc((100svh - var(--header-h) - 1rem) * 16 / 9));
 	}
 }
