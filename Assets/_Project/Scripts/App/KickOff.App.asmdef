@@ -1,0 +1,5 @@
+{
+    "name": "KickOff.App",
+    "rootNamespace": "KickOff.App",
+    "references": [ "KickOff.Core", "KickOff.View", "KickOff.Input" ]
+}

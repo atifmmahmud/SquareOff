@@ -73,7 +73,7 @@ The files are in `Assets/_Project/Art/Placeholder/Resources/Placeholder/`.
 
 - A carried ball sits at the carrier's position plus (0.28, -0.28), so the piece stays readable. A loose ball sits at the cell centre.
 - Set the camera background to pitch, which hides any hairline between tiles.
-- Sprites are pre-coloured: leave the renderer colour white. To grey out a piece that has moved (KO-027), tint it, do not add sprites.
+- Sprites are pre-coloured: leave the renderer colour white. A piece that has moved is greyed by tinting it (50% grey, `BoardView`), not with new sprites.
 
 ## Filtering, atlas and compression
 

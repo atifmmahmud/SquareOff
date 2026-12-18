@@ -25,6 +25,7 @@ Tasks marked **[atif]** need you at some point (Editor-only setup, account keys,
 - `KickOff.View`: sprites, animation, camera. Reads state, never decides rules. Animation is cosmetic.
 - `KickOff.Input`: Unity Input System pointer actions (mouse and touch, so WebGL on phones works later).
 - `KickOff.UI`: HUD, menus, popups (uGUI + TextMeshPro).
+- `KickOff.App`: composition root (bootstrapper and controllers) that joins Core, View and Input; nothing else references it except the editor generators and tests.
 - `KickOff.Net`: Photon. Sends and receives `TurnBatch`; feeds the same command path the hot-seat mode uses.
 - `KickOff.Editor`: build script, scene/prefab generators. `KickOff.Tests.EditMode`: tests.
 - Scenes are thin. A bootstrapper composes the match at runtime from prefabs and ScriptableObjects so agents rarely touch `.unity` YAML.
