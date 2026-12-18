@@ -128,6 +128,22 @@ namespace KickOff.Core
             IsKickoffTurn = true;
         }
 
+        /// <summary>
+        /// Finish Turn: the other turn number's team plays, with its pieces free to move.
+        /// After the last turn the match is over and the number stays at 40.
+        /// </summary>
+        internal void PassPlay()
+        {
+            ClearTurnFlags();
+            IsKickoffTurn = false;
+
+            // KO-020: half time (the kickoff reset after turn 20), goals and the result go here.
+            if (TurnNumber == TotalTurns)
+                IsMatchOver = true;
+            else
+                TurnNumber++;
+        }
+
         internal void ClearTurnFlags()
         {
             foreach (Piece piece in _pieces)

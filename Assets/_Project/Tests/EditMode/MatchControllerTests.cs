@@ -12,6 +12,7 @@ namespace KickOff.Tests.EditMode
     public class MatchControllerTests
     {
         private BoardView _view;
+        private Match _match;
         private MatchState _state;
         private MatchController _controller;
 
@@ -19,8 +20,9 @@ namespace KickOff.Tests.EditMode
         public void SetUp()
         {
             _view = new GameObject("Board").AddComponent<BoardView>();
-            _state = MatchState.NewMatch(1);
-            _controller = new MatchController(_state, _view);
+            _match = new Match(1);
+            _state = _match.State;
+            _controller = new MatchController(_match, _view);
         }
 
         [TearDown]
@@ -65,10 +67,37 @@ namespace KickOff.Tests.EditMode
         }
 
         [Test]
+        public void FinishTurnLogsTheMovesAndPassesPlay()
+        {
+            Press("c4");
+            Press("c6");
+            Press("b3");
+
+            _controller.FinishTurn();
+
+            Assert.That(_match.Log.Count, Is.EqualTo(1));
+            Assert.That(_match.Log[0].Moves.Count, Is.EqualTo(1));
+            Assert.That(_state.TeamToPlay, Is.EqualTo(Team.Away));
+            Assert.That(Shown("spr_highlight_selected") + Shown("spr_highlight_valid"), Is.Zero);
+
+            Press("e6");
+            Assert.That(Shown("spr_highlight_selected"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FinishTurnDoesNothingOnceTheMatchIsOver()
+        {
+            for (int i = 0; i <= MatchState.TotalTurns; i++)
+                _controller.FinishTurn();
+
+            Assert.That(_match.Log.Count, Is.EqualTo(MatchState.TotalTurns));
+        }
+
+        [Test]
         public void MissingPartsThrow()
         {
             Assert.Throws<ArgumentNullException>(() => new MatchController(null, _view));
-            Assert.Throws<ArgumentNullException>(() => new MatchController(_state, null));
+            Assert.Throws<ArgumentNullException>(() => new MatchController(_match, null));
         }
     }
 }

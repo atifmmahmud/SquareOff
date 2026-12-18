@@ -21,7 +21,7 @@ namespace KickOff.App
         {
             Camera matchCamera = CreateCamera();
             var view = new GameObject("Board").AddComponent<BoardView>();
-            var controller = new MatchController(MatchState.NewMatch(Seed), view);
+            var controller = new MatchController(new Match(Seed), view);
 
             var pointer = new GameObject("Pointer").AddComponent<PointerPress>();
             pointer.Pressed += position => controller.Press(BoardLayout.ScreenToCell(matchCamera, position));

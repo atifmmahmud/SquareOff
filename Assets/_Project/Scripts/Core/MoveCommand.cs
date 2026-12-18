@@ -40,7 +40,7 @@ namespace KickOff.Core
         /// the loose ball takes it (RULES.md 3.3).
         /// </summary>
         /// <exception cref="InvalidOperationException">The move is illegal. The state is unchanged.</exception>
-        public MoveResult Apply(MatchState state)
+        internal MoveResult Apply(MatchState state)
         {
             if (!CanApply(state))
                 throw new InvalidOperationException($"{Team} slot {Slot} may not move to {Destination}.");
