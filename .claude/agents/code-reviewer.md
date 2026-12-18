@@ -27,6 +27,7 @@ A PR number (and for site PRs, the repo path `D:\Career\Albissus\albissus.github
    - **Unity hygiene.** `.meta` files present for new assets, none orphaned. No `Library/`, `Builds/`, `UserSettings/`. No unexplained scene or prefab churn.
    - **Website PRs.** Paths relative and correct, Build file names match the loader, no file over 100 MB, NeuroViz untouched and still linked, header/footer match the rest of albissus.ca, page passes a quick keyboard and 360 px check.
    - **Release PRs.** Changelog matches merged PRs, version bumped, every milestone issue closed.
+   - **Roadmap PRs.** If `docs/plan/ROADMAP.md` changed, `python scripts/check-roadmap.py` must pass. Also flag, as a blocker on any PR, work that relies on something a task not yet in its Needs is supposed to create.
 5. Post the verdict: `gh pr review <n> --comment --body-file <file>`.
 
 ## Verdict format

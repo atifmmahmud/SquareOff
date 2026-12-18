@@ -35,16 +35,18 @@ Conventional Commits with the task ID: `feat(KO-014): lock piece on placement`. 
 
 ## Task loop
 
-1. **Start of milestone.** Lead creates a GitHub Milestone `vX.Y.Z` and one issue per task from ROADMAP.md (title `KO-### Title`, body = the table row plus its "Done when", labels = area, `atif` label if a human step is involved).
-2. **Pick.** Next open issue in the current milestone whose "Needs" are all merged. Tasks with no dependency on each other may run in parallel in separate git worktrees.
-3. **Branch.** `git switch develop && git pull --ff-only && git switch -c feature/KO-###-slug`.
-4. **Human step first.** If the task has `[atif]`, the lead tells Atif exactly what to do and waits.
-5. **Build.** Lead hands the specialist: task ID, issue body, branch name, relevant RULES.md sections. Specialist implements, adds tests, runs `scripts/run-tests.ps1` (Unity must be closed for batchmode; otherwise Atif runs Test Runner and reports), commits.
-6. **Self-check.** Lead runs tests again and, for anything visual or build-related, `scripts/build-webgl.ps1`.
-7. **PR.** `git push -u origin HEAD` then `gh pr create --base develop --title "KO-### Title" --body-file` using `.github/pull_request_template.md`, with `Closes #<issue>`.
-8. **Review.** Lead starts `code-reviewer` with the PR number. The reviewer reads `gh pr diff`, the issue, RULES.md, runs tests, and posts its verdict with `gh pr review <n> --comment` (GitHub does not let an account approve its own PR, so the verdict is a comment that starts with `APPROVED` or `CHANGES REQUESTED`).
-9. **Fix loop.** On CHANGES REQUESTED the same specialist fixes on the same branch, lead pushes, reviewer re-reviews. After three rounds without approval the lead stops and asks Atif.
-10. **Merge.** On APPROVED with tests passing: `gh pr merge <n> --squash --delete-branch`. PRs labelled `atif` (scene changes, design sign-off, art sign-off) wait for Atif to merge.
+1. **Start of milestone.** Lead runs `python scripts/check-roadmap.py` and stops if it fails. Then it creates a GitHub Milestone `vX.Y.Z` and one issue per task from ROADMAP.md (title `KO-### Title`, body = the table row plus its "Done when", labels = area, `atif` label if a human step is involved).
+2. **Pick.** Next open issue in the current milestone whose "Needs" are all merged. Order comes from Needs, never from the ID number. Tasks with no dependency on each other may run in parallel in separate git worktrees.
+3. **Pre-flight.** On `develop`, confirm every script, document, type and asset the task will use (including whatever its "Done when" uses to check the work) already exists. If something is missing, the roadmap is wrong: do not branch or start. Report which task should create it and propose the Needs fix to ROADMAP.md (a `chore/` PR that must pass `check-roadmap.py`).
+4. **Branch.** `git switch develop && git pull --ff-only && git switch -c feature/KO-###-slug`.
+5. **Human step first.** If the task has `[atif]`, the lead tells Atif exactly what to do and waits.
+6. **Build.** Lead hands the specialist: task ID, issue body, branch name, relevant RULES.md sections. Specialist implements, adds tests, runs `scripts/run-tests.ps1` (Unity must be closed for batchmode; otherwise Atif runs Test Runner and reports), commits.
+7. **Self-check.** Lead runs tests again and, for anything visual or build-related, `scripts/build-webgl.ps1`.
+8. **PR.** `git push -u origin HEAD` then `gh pr create --base develop --title "KO-### Title" --body-file` using `.github/pull_request_template.md`, with `Closes #<issue>`.
+9. **Review.** Lead starts `code-reviewer` with the PR number. The reviewer reads `gh pr diff`, the issue, RULES.md, runs tests, and posts its verdict with `gh pr review <n> --comment` (GitHub does not let an account approve its own PR, so the verdict is a comment that starts with `APPROVED` or `CHANGES REQUESTED`).
+10. **Fix loop.** On CHANGES REQUESTED the same specialist fixes on the same branch, lead pushes, reviewer re-reviews. After three rounds without approval the lead stops and asks Atif.
+11. **Merge.** On APPROVED with tests passing: `gh pr merge <n> --squash --delete-branch`, then `git switch develop && git pull --ff-only && git fetch --prune`. PRs labelled `atif` (scene changes, design sign-off, art sign-off) wait for Atif to merge.
+12. **Branch cleanup.** Only `main` and `develop` live long. GitHub deletes merged head branches automatically (repo setting), and the overnight runner deletes local branches whose remote is gone. Never delete `main` or `develop`.
 
 ## Unattended mode
 
@@ -52,6 +54,7 @@ Conventional Commits with the task ID: `feat(KO-014): lock piece on placement`. 
 
 1. Do exactly one task per invocation, then stop. The runner starts the next one.
 2. Pick the next open issue whose "Needs" are merged and that has no `[atif]` step and no `atif` label. If none qualifies, end with `KICKOFF-IDLE: <what Atif needs to do to unblock>`.
+   Do the pre-flight check before branching. A missing tool or file ends the run with `KICKOFF-BLOCKED: roadmap dependency error, <task> needs <thing> from <task>`, before any branch, PR or usage is spent on the task.
 3. Never run a release, never merge into `main`, never touch the albissus.github.io repo, never merge a PR labelled `atif`.
 4. If anything needs Atif partway (Unity lock, a rule RULES.md does not cover, a third failed review, missing key), push the branch, leave the PR open with a comment explaining what is needed, and end with `KICKOFF-BLOCKED: <one sentence>`.
 5. On success (reviewer APPROVED, tests pass, squash-merged into `develop`) end with `KICKOFF-DONE: KO-### merged as PR #n`.
