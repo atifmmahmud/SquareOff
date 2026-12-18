@@ -53,7 +53,6 @@ Tasks marked **[atif]** need you at some point (Editor-only setup, account keys,
 | KO-004 | OPS | Batchmode scripts: `scripts/run-tests.ps1`, `scripts/build-webgl.ps1`, `BuildScript.BuildWebGL` (works on the project as it is today) | web-release | `chore/KO-004-build-scripts` | KO-002 |
 | KO-003 | OPS | Project structure, asmdefs, Input System, URP 2D, EditMode test assembly, remove 3D physics prototype scripts to `_Legacy` | gameplay-dev | `chore/KO-003-project-structure` | KO-004 |
 | KO-005 | WEB/UI | Unity WebGL template `Albissus-KickOff` (themed page, loader, fullscreen, mobile note) | web-release | `feature/KO-005-webgl-template` | KO-004 |
-| KO-006 | OPS | Optional CI: GitHub Action running EditMode tests on PRs (GameCI) **[atif: Unity license secret]** | web-release | `chore/KO-006-ci-tests` | KO-003, KO-004 |
 | KO-007 | DES | Lock open rules and write `docs/design/RULES.md` **[atif sign-off]** | ui-ux-designer | `design/KO-007-rules-spec` | KO-000 |
 | KO-008 | ART | Style guide + placeholder sprite kit (pitch tiles, team discs, ball, highlights) | art-director | `art/KO-008-placeholder-kit` | KO-003 |
 | KO-009 | DEV | `Cell` type: a1–f8 parse/format, byte encode/decode, neighbours, tests. Replaces `GridSquare` enum | gameplay-dev | `feature/KO-009-cell-type` | KO-003 |
@@ -70,7 +69,6 @@ Done when, per task:
 - **KO-003**: Folder layout under `Assets/_Project/`. Six asmdefs as listed above with correct references. `com.unity.inputsystem` and URP installed, 2D Renderer asset assigned, Active Input Handling = Input System. Old scripts moved to `Assets/_Legacy/` and excluded from builds. `BuildScript.cs` moved into the `KickOff.Editor` asmdef. `scripts/run-tests.ps1` (from KO-004) passes and `scripts/build-webgl.ps1` still builds.
 - **KO-004**: Runs before KO-003, on the project as it is, so every later task can compile, test and build through these scripts (overnight runs may only start Unity through them). `scripts/run-tests.ps1` compiles the project and runs EditMode tests headless (zero tests is a pass), exits non-zero on a compile error or failed test, and prints the log tail. `BuildScript.cs` sits in `Assets/_Project/Scripts/Editor/` (special Editor folder, no asmdef yet; KO-003 adds one). `scripts/build-webgl.ps1` builds to `Builds/WebGL/kickoff/` with Brotli compression, Decompression Fallback on (GitHub Pages sends no `Content-Encoding`), Data Caching on, product name KickOff, Unity's default page for now (KO-005 switches it to the themed one). Both scripts read `UNITY_EXE`.
 - **KO-005**: Template matches `albissus.github.io/neuroviz/index.html` structure (header with `albissus / kickoff` crumb, stage, loader with progress bar, error banner, About section, footer). KickOff theme layered on Albissus tokens: see "KickOff page theme" below. Loader uses Unity template variables, not hard-coded file names. Works at 360 px width. `BuildScript` now builds with this template.
-- **KO-006**: Workflow runs on `pull_request` to `develop`, caches `Library/`, reports test results. Skipped cleanly if the license secret is missing.
 - **KO-007**: RULES.md answers each open question with one rule and an example: goal cell coordinates; whether contests trigger on pass-through cells or the landing cell only; out-of-bounds; goalkeeper movement zone; whether Save applies only in the goal zone; one required goalkeeper per team or not; match length (proposed default: 2 halves × 10 turns per side); kickoff positions; surrounded carrier turnover; tie handling; default stat values for the generic pieces used before archetypes exist (v0.2 and v0.3). Atif approves in the PR.
 - **KO-008**: `docs/art/STYLE.md` (palette, team colours that are colour-blind safe, sizes in pixels per unit, import settings). Sprites in `Assets/_Project/Art/Placeholder/` generated from simple shapes, 100 PPU, point or bilinear filtering stated. IBM Plex Sans and Mono imported as TextMeshPro font assets (OFL licence noted in `docs/art/CREDITS.md`) so every UI task has the brand fonts.
 - **KO-009**: `Cell.Parse("b4")`, `cell.ToString()`, `Cell.FromByte`, `ToByte` round-trip for all 48 cells. Invalid input throws. 100% test coverage of the type.
@@ -103,6 +101,7 @@ Done when, per task:
 | KO-029 | UX/QA | Hot-seat playtest script and session, tuning notes into RULES.md **[atif plays]** | ui-ux-designer + atif | KO-020 |
 | KO-030 | ART | First art pass: pitch, ball, UI skin | art-director | KO-008 |
 | KO-031 | QA | WebGL smoke test: Chrome, Firefox, Safari, Edge; load time and memory noted | web-release | KO-020 |
+| KO-006 | OPS | Optional CI: GitHub Action running EditMode tests on PRs (GameCI) **[atif: Unity license secret]** | web-release | KO-003, KO-004 |
 | REL-0.2 | OPS | Release v0.2.0, site button becomes "Play (local beta)" | lead + atif | all above |
 
 Done when (key criteria; the issue body carries the full list):
@@ -112,6 +111,7 @@ Done when (key criteria; the issue body carries the full list):
 - Undo does not exist anywhere. Pieces lock when placed.
 - `TurnBatch` holds the whole turn (moves, optional kick with direction byte and power byte) and replaying a match's list of batches from the same seed reproduces the same final hash (test).
 - The power bar and marker speed visibly differ between a high-stat and low-stat piece.
+- **KO-006**: Workflow runs on `pull_request` to `develop`, caches `Library/`, reports test results. Skipped cleanly if the license secret is missing.
 
 ---
 
