@@ -174,6 +174,8 @@ A press released before 0.2 s is a **tap** (short pass); holding for 0.2 s or lo
 - Once pressed, releasing kicks. A legal kick cannot be cancelled.
 - A tap sends power byte 0. A charged release sends `p = clamp(floor(255 * barCells / C + 0.5), 1, 255)`.
 - Distance in cells: `d = 2` if `p = 0`, otherwise `d = (p * C + 254) / 255`, integer division.
+- If the press is interrupted (the game loses focus or the touch is cancelled), no kick happens: the charge is dropped, the direction stays locked and the next press charges from the start. (Provisional, awaiting Atif.)
+  - Example: the direction is locked at byte 64 and the player switches tabs while charging. On return the direction is still 64, and the next press charges again.
 - Any highlighted band near the top of the bar is decoration and changes nothing.
 - Example: with C = 5, a tap travels 2 cells. Holding 0.6 s puts the bar at 4 (`p = 204`, 4 cells), 0.8 s at 5 (`p = 255`, 5 cells) and 1.6 s back down at 1 (`p = 51`, 1 cell).
 

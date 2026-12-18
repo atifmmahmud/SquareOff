@@ -1,18 +1,25 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace KickOff.Input
 {
-    /// <summary>Reports where the mouse, a finger or a pen goes down, in screen pixels, and when it lifts.</summary>
+    /// <summary>Reports where the mouse, a finger or a pen goes down, in screen pixels, and when it lifts or is taken away.</summary>
     public sealed class PointerPress : MonoBehaviour
     {
         private InputAction _press;
 
         public event Action<Vector2> Pressed;
 
-        /// <summary>The press ended. The Input System also ends it if the game loses focus.</summary>
+        /// <summary>The player lifted the press.</summary>
         public event Action Released;
+
+        /// <summary>
+        /// The press ended without the player lifting it: the game lost focus or the touch
+        /// was cancelled. May be raised when nothing is pressed.
+        /// </summary>
+        public event Action Cancelled;
 
         private void Awake()
         {
@@ -34,6 +41,23 @@ namespace KickOff.Input
                 Pressed?.Invoke(pointer.position.ReadValue());
         }
 
-        private void OnCanceled(InputAction.CallbackContext context) => Released?.Invoke();
+        // The Input System also ends a press, as if released, when the game loses focus.
+        private void OnCanceled(InputAction.CallbackContext context)
+        {
+            // A touch screen's press is its primary touch's, which says how it ended.
+            bool touchCancelled = context.control.device is Touchscreen screen
+                && screen.primaryTouch.phase.ReadValue() == TouchPhase.Canceled;
+
+            if (Application.isFocused && !touchCancelled)
+                Released?.Invoke();
+            else
+                Cancelled?.Invoke();
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus)
+                Cancelled?.Invoke();
+        }
     }
 }
