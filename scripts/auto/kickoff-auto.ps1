@@ -83,6 +83,23 @@ function Check-Guards {
     return $null
 }
 
+# Delete local branches whose GitHub branch was deleted after merge (never develop or main)
+function Prune-Branches {
+    Push-Location $Repo
+    try {
+        git fetch --prune --quiet 2>$null
+        foreach ($line in (git branch -vv)) {
+            if ($line -match '^\s+(\S+)\s+\S+\s+\[[^\]]*: gone\]') {
+                $name = $Matches[1]
+                if ($name -notin @('develop', 'main')) {
+                    git branch -D $name 2>$null | Out-Null
+                    Log "deleted merged local branch $name"
+                }
+            }
+        }
+    } finally { Pop-Location }
+}
+
 $claude = Get-Command 'claude.exe', 'claude.cmd' -ErrorAction SilentlyContinue | Select-Object -First 1
 $prompt = 'Unattended run, nobody is watching. Act as kickoff-lead and do exactly ONE task using the One task loop in docs/process/WORKFLOW.md, obeying its Unattended mode section. Your final line must start with KICKOFF-DONE: or KICKOFF-BLOCKED: or KICKOFF-IDLE: followed by one sentence that names the task ID and PR link if there is one.'
 $cliArgs = @(
@@ -127,6 +144,7 @@ try {
         if ($done -ge $MaxTasksPerNight) { $stopReason = "nightly cap of $MaxTasksPerNight tasks reached"; break }
         $why = Check-Guards
         if ($why) { $stopReason = $why; break }
+        Prune-Branches
 
         $done++
         Log "task $done starting"

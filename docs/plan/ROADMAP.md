@@ -15,6 +15,8 @@ This file is the spec. Status lives in GitHub Issues and Milestones (one issue p
 | Needs | Tasks that must be merged first. |
 | Done when | Acceptance criteria the reviewer checks. |
 
+Execution order comes from **Needs**, not from the ID number. A task's Needs must list every earlier task whose output it uses, including tools used to check its "Done when" (test and build scripts, RULES.md, STYLE.md, data types). A task may never rely on anything a task further down the graph creates. `scripts/check-roadmap.py` enforces this; see "Dependency rules" below.
+
 Tasks marked **[atif]** need you at some point (Editor-only setup, account keys, sign-off). The lead stops and asks; it does not guess.
 
 ## Architecture the tasks assume
@@ -48,16 +50,16 @@ Tasks marked **[atif]** need you at some point (Editor-only setup, account keys,
 | KO-000 | OPS | Create `develop` from `main`, protect `main` and `develop` **[atif]** | lead + atif | none (repo settings) | |
 | KO-001 | OPS | Commit the pending Unity 2022.3 → 6000.0.69f1 upgrade | lead + atif | `chore/KO-001-unity6-upgrade` | KO-000 |
 | KO-002 | OPS | Repo hygiene: `.gitattributes` (LFS for art/audio, eol rules), UnityYAMLMerge, PR template, README | web-release | `chore/KO-002-repo-hygiene` | KO-001 |
-| KO-003 | OPS | Project structure, asmdefs, Input System, URP 2D, EditMode test assembly, remove 3D physics prototype scripts to `_Legacy` | gameplay-dev | `chore/KO-003-project-structure` | KO-002 |
-| KO-004 | OPS | Batchmode scripts: `BuildScript.BuildWebGL`, `scripts/build-webgl.ps1`, `scripts/run-tests.ps1` | web-release | `chore/KO-004-build-scripts` | KO-003 |
+| KO-004 | OPS | Batchmode scripts: `scripts/run-tests.ps1`, `scripts/build-webgl.ps1`, `BuildScript.BuildWebGL` (works on the project as it is today) | web-release | `chore/KO-004-build-scripts` | KO-002 |
+| KO-003 | OPS | Project structure, asmdefs, Input System, URP 2D, EditMode test assembly, remove 3D physics prototype scripts to `_Legacy` | gameplay-dev | `chore/KO-003-project-structure` | KO-004 |
 | KO-005 | WEB/UI | Unity WebGL template `Albissus-KickOff` (themed page, loader, fullscreen, mobile note) | web-release | `feature/KO-005-webgl-template` | KO-004 |
-| KO-006 | OPS | Optional CI: GitHub Action running EditMode tests on PRs (GameCI) **[atif: Unity license secret]** | web-release | `chore/KO-006-ci-tests` | KO-004 |
+| KO-006 | OPS | Optional CI: GitHub Action running EditMode tests on PRs (GameCI) **[atif: Unity license secret]** | web-release | `chore/KO-006-ci-tests` | KO-003, KO-004 |
 | KO-007 | DES | Lock open rules and write `docs/design/RULES.md` **[atif sign-off]** | ui-ux-designer | `design/KO-007-rules-spec` | KO-000 |
 | KO-008 | ART | Style guide + placeholder sprite kit (pitch tiles, team discs, ball, highlights) | art-director | `art/KO-008-placeholder-kit` | KO-003 |
 | KO-009 | DEV | `Cell` type: a1–f8 parse/format, byte encode/decode, neighbours, tests. Replaces `GridSquare` enum | gameplay-dev | `feature/KO-009-cell-type` | KO-003 |
 | KO-010 | DEV | `Board` + `MatchState`: players, ball, possession, kickoff layout, goal cells from RULES.md | gameplay-dev | `feature/KO-010-board-state` | KO-007, KO-009 |
 | KO-011 | DEV | View: render pitch and pieces from `MatchState`, ortho camera that fits any aspect ratio | gameplay-dev | `feature/KO-011-board-view` | KO-008, KO-010 |
-| KO-012 | WEB | Site: KickOff card in "Our work" + `/kickoff/` page wired to the build | web-release | albissus repo `kickoff/KO-012-page` | KO-005 |
+| KO-012 | WEB | Site: KickOff card in "Our work" + `/kickoff/` page wired to the build. PR stays open until REL-0.1 Gate 2 **[atif]** | web-release | albissus repo `kickoff/KO-012-page` | KO-005, KO-011 |
 | REL-0.1 | OPS | Release v0.1.0 (see WORKFLOW.md) | lead + atif | `chore/REL-0.1-version-bump` | all above |
 
 Done when, per task:
@@ -65,16 +67,16 @@ Done when, per task:
 - **KO-000**: `develop` exists on origin. Branch protection on `main` and `develop` requires a PR. Default branch for PRs is `develop`.
 - **KO-001**: Atif opens the project once in 6000.0.69f1 and confirms it compiles. Everything under `Packages/`, `ProjectSettings/` and the TMP upgrade is committed. `Library/`, `Logs/`, `UserSettings/`, `obj/` stay untracked.
 - **KO-002**: `.gitattributes` with LFS for `*.png *.psd *.wav *.ogg *.mp3 *.ttf`, `* text=auto`, `*.unity *.prefab *.asset merge=unityyamlmerge`. PR template present. README explains how to open, test, build.
-- **KO-003**: Folder layout under `Assets/_Project/`. Six asmdefs as listed above with correct references. `com.unity.inputsystem` and URP installed, 2D Renderer asset assigned, Active Input Handling = Input System. Old scripts moved to `Assets/_Legacy/` and excluded from builds. Project compiles in batchmode with zero errors.
-- **KO-004**: `scripts/run-tests.ps1` runs EditMode tests headless and exits non-zero on failure. `scripts/build-webgl.ps1` builds to `Builds/WebGL/kickoff/` with Brotli compression, Decompression Fallback on (GitHub Pages sends no `Content-Encoding`), Data Caching on, product name KickOff, template `Albissus-KickOff`. Both scripts read `UNITY_EXE`.
-- **KO-005**: Template matches `albissus.github.io/neuroviz/index.html` structure (header with `albissus / kickoff` crumb, stage, loader with progress bar, error banner, About section, footer). KickOff theme layered on Albissus tokens: see "KickOff page theme" below. Loader uses Unity template variables, not hard-coded file names. Works at 360 px width.
+- **KO-003**: Folder layout under `Assets/_Project/`. Six asmdefs as listed above with correct references. `com.unity.inputsystem` and URP installed, 2D Renderer asset assigned, Active Input Handling = Input System. Old scripts moved to `Assets/_Legacy/` and excluded from builds. `BuildScript.cs` moved into the `KickOff.Editor` asmdef. `scripts/run-tests.ps1` (from KO-004) passes and `scripts/build-webgl.ps1` still builds.
+- **KO-004**: Runs before KO-003, on the project as it is, so every later task can compile, test and build through these scripts (overnight runs may only start Unity through them). `scripts/run-tests.ps1` compiles the project and runs EditMode tests headless (zero tests is a pass), exits non-zero on a compile error or failed test, and prints the log tail. `BuildScript.cs` sits in `Assets/_Project/Scripts/Editor/` (special Editor folder, no asmdef yet; KO-003 adds one). `scripts/build-webgl.ps1` builds to `Builds/WebGL/kickoff/` with Brotli compression, Decompression Fallback on (GitHub Pages sends no `Content-Encoding`), Data Caching on, product name KickOff, Unity's default page for now (KO-005 switches it to the themed one). Both scripts read `UNITY_EXE`.
+- **KO-005**: Template matches `albissus.github.io/neuroviz/index.html` structure (header with `albissus / kickoff` crumb, stage, loader with progress bar, error banner, About section, footer). KickOff theme layered on Albissus tokens: see "KickOff page theme" below. Loader uses Unity template variables, not hard-coded file names. Works at 360 px width. `BuildScript` now builds with this template.
 - **KO-006**: Workflow runs on `pull_request` to `develop`, caches `Library/`, reports test results. Skipped cleanly if the license secret is missing.
-- **KO-007**: RULES.md answers each open question with one rule and an example: goal cell coordinates; whether contests trigger on pass-through cells or the landing cell only; out-of-bounds; goalkeeper movement zone; whether Save applies only in the goal zone; one required goalkeeper per team or not; match length (proposed default: 2 halves × 10 turns per side); kickoff positions; surrounded carrier turnover; tie handling. Atif approves in the PR.
-- **KO-008**: `docs/art/STYLE.md` (palette, team colours that are colour-blind safe, sizes in pixels per unit, import settings). Sprites in `Assets/_Project/Art/Placeholder/` generated from simple shapes, 100 PPU, point or bilinear filtering stated.
+- **KO-007**: RULES.md answers each open question with one rule and an example: goal cell coordinates; whether contests trigger on pass-through cells or the landing cell only; out-of-bounds; goalkeeper movement zone; whether Save applies only in the goal zone; one required goalkeeper per team or not; match length (proposed default: 2 halves × 10 turns per side); kickoff positions; surrounded carrier turnover; tie handling; default stat values for the generic pieces used before archetypes exist (v0.2 and v0.3). Atif approves in the PR.
+- **KO-008**: `docs/art/STYLE.md` (palette, team colours that are colour-blind safe, sizes in pixels per unit, import settings). Sprites in `Assets/_Project/Art/Placeholder/` generated from simple shapes, 100 PPU, point or bilinear filtering stated. IBM Plex Sans and Mono imported as TextMeshPro font assets (OFL licence noted in `docs/art/CREDITS.md`) so every UI task has the brand fonts.
 - **KO-009**: `Cell.Parse("b4")`, `cell.ToString()`, `Cell.FromByte`, `ToByte` round-trip for all 48 cells. Invalid input throws. 100% test coverage of the type.
-- **KO-010**: `MatchState` is a plain serialisable class, clone-able, with `ComputeHash()` (used later for desync checks). Tests for kickoff layout and goal-cell lookup.
+- **KO-010**: `MatchState` is a plain serialisable class, clone-able, with `ComputeHash()` (used later for desync checks). Every piece carries a `PlayerStats` with all six stats, filled from RULES.md defaults, so movement, marker, charge and contest tasks in v0.2 have real stats long before archetypes arrive in v0.4. Tests for kickoff layout and goal-cell lookup.
 - **KO-011**: Pitch, goal cells, ten pieces and ball drawn from state. Camera keeps the whole pitch visible at 16:9, 4:3 and 9:16. No physics components in the scene.
-- **KO-012**: New `work-feature` article for KickOff under `#our-work` (below NeuroViz), with image, tag "Web game · Multiplayer", short copy and "Play KickOff" button. `/kickoff/` holds the build output. Page loads locally via `python -m http.server 4173` with no console errors.
+- **KO-012**: The albissus site serves `main` live, so this PR is prepared and reviewed but merged only at REL-0.1 Gate 2. New `work-feature` article for KickOff under `#our-work` (below NeuroViz), with image, tag "Web game · Multiplayer", short copy and "Play KickOff" button. `/kickoff/` holds the build output. Page loads locally via `python -m http.server 4173` with no console errors.
 
 ---
 
@@ -139,7 +141,7 @@ Done when: two browsers on different networks finish a match with identical fina
 | ID | Area | Task | Agent | Needs |
 |---|---|---|---|---|
 | KO-043 | DES | Archetype stat sheet: ninja, pirate, samurai, sumo, monkey, bull, goalkeeper. Six stats each, balance targets **[atif sign-off]** | ui-ux-designer | REL-0.3 |
-| KO-044 | DEV | `ArchetypeDefinition` ScriptableObjects, stats flow into rules and visuals | gameplay-dev | KO-043 |
+| KO-044 | DEV | `ArchetypeDefinition` ScriptableObjects that fill each piece's `PlayerStats` (replacing the RULES.md defaults) and drive visuals | gameplay-dev | KO-043 |
 | KO-045 | DEV | Team builder model: any five, keeper rule per RULES.md, validation, tests | gameplay-dev | KO-044 |
 | KO-046 | NET | Team selections synced in room properties before kickoff | netcode-dev | KO-045 |
 | KO-047 | UI/UX | Team select screen (local and online) | ui-ux-designer | KO-045 |
@@ -159,13 +161,22 @@ Done when: two browsers on different networks finish a match with identical fina
 | KO-053 | UX | Guided tutorial match | ui-ux-designer | REL-0.4 |
 | KO-054 | UX | Settings: audio, confirm-before-finish toggle, reduced motion | ui-ux-designer | KO-052 |
 | KO-055 | UX | Accessibility: colour-blind-safe teams with shape cues, keyboard play path, readable text sizes | ui-ux-designer | KO-050 |
-| KO-056 | OPS | WebGL size and performance: stripping, texture compression, budget under 20 MB compressed, 60 fps on a mid laptop | web-release | KO-050 |
+| KO-056 | OPS | WebGL size and performance: stripping, texture compression, budget under 20 MB compressed, 60 fps on a mid laptop | web-release | KO-050, KO-051, KO-052 |
 | KO-057 | UX | Touch and portrait layout on phones | ui-ux-designer | KO-056 |
 | KO-058 | QA | Full regression and release-candidate playtest **[atif]** | lead + atif | all above |
 | KO-059 | WEB | Final KickOff page: screenshots, gameplay GIF, how to play, credits, Open Graph image | web-release | KO-058 |
 | REL-1.0 | OPS | Release v1.0.0 | lead + atif | all above |
 
 ---
+
+## Dependency rules
+
+1. **Needs is the order.** The lead picks work by Needs, never by ID. IDs are names, not a sequence.
+2. **Use only what already exists.** If a task's work or its "Done when" uses a script, document, type, asset or account, the task that creates it must be in its Needs (directly or through another task).
+3. **Tools before the work that needs them.** Test and build scripts (KO-004), RULES.md (KO-007), STYLE.md and fonts (KO-008), `PlayerStats`/`MatchState` (KO-010), `TurnBatch` (KO-015) and the Photon spike (KO-032) are created before anything that uses them.
+4. **Nothing goes live early.** Anything that publishes (merging into `main`, the albissus site) waits for its release gate.
+5. **Checked by a script.** `python scripts/check-roadmap.py` fails on unknown IDs, cycles, a task needing a task in a later milestone, and any use of a known tool or artifact without its creator in the task's Needs. The lead runs it at the start of every milestone and whenever this file changes; the reviewer runs it on any PR that touches this file.
+6. **Pre-flight before every task.** Before branching, the lead confirms on `develop` that every tool and file the task will use exists. If one is missing, the plan is wrong: do not start, report `KICKOFF-BLOCKED: roadmap dependency error, <task> needs <thing> from <task>`, and propose the Needs fix.
 
 ## KickOff page theme
 
