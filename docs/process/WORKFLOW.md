@@ -48,16 +48,16 @@ Conventional Commits with the task ID: `feat(KO-014): lock piece on placement`. 
 
 ## Unattended mode
 
-`scripts/auto/kickoff-auto.ps1` starts the lead headless when Atif's PC is in use (at most twice a day by default). Nobody can answer questions in these runs, so:
+`scripts/auto/kickoff-auto.ps1` runs every night from 1:00 AM. It starts the lead headless once per task, one task after another, until 7:15 AM (last start), a nightly cap, a blocker or a usage limit. At the end it writes `_kickoff-auto/reports/night-YYYY-MM-DD.md`, which a scheduled cloud task turns into Atif's morning report. Nobody can answer questions in these runs, so:
 
-1. Do exactly one task, then stop. Never start a second.
+1. Do exactly one task per invocation, then stop. The runner starts the next one.
 2. Pick the next open issue whose "Needs" are merged and that has no `[atif]` step and no `atif` label. If none qualifies, end with `KICKOFF-IDLE: <what Atif needs to do to unblock>`.
 3. Never run a release, never merge into `main`, never touch the albissus.github.io repo, never merge a PR labelled `atif`.
 4. If anything needs Atif partway (Unity lock, a rule RULES.md does not cover, a third failed review, missing key), push the branch, leave the PR open with a comment explaining what is needed, and end with `KICKOFF-BLOCKED: <one sentence>`.
 5. On success (reviewer APPROVED, tests pass, squash-merged into `develop`) end with `KICKOFF-DONE: KO-### merged as PR #n`.
 6. Always finish on a clean `develop` (`git switch develop && git pull --ff-only`), or the next run will skip.
 
-A `KICKOFF-BLOCKED` or `KICKOFF-IDLE` result writes `%LOCALAPPDATA%\KickOffAuto\BLOCKED.txt`, and no further runs happen until Atif deletes that file. This stops the runner from spending usage on the same blocker every day.
+A `KICKOFF-BLOCKED` or `KICKOFF-IDLE` result writes `_kickoff-auto/BLOCKED.txt` and ends the night. No further nights run until Atif deletes that file, so the runner never spends usage on the same blocker twice. `_kickoff-auto/` is kept out of git through `.git/info/exclude`.
 
 ## Release (develop → main → site)
 
