@@ -1,0 +1,15 @@
+{
+    "name": "KickOff.Editor",
+    "rootNamespace": "KickOff.Editor",
+    "references": [
+        "KickOff.Core",
+        "KickOff.View",
+        "KickOff.Input",
+        "KickOff.UI",
+        "KickOff.Net",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Universal.2D.Runtime"
+    ],
+    "includePlatforms": [ "Editor" ]
+}

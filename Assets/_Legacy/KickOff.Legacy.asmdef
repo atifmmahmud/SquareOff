@@ -1,0 +1,6 @@
+{
+    "name": "KickOff.Legacy",
+    "references": [],
+    "autoReferenced": false,
+    "defineConstraints": [ "KICKOFF_LEGACY" ]
+}

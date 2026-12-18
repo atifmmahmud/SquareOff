@@ -1,0 +1,5 @@
+{
+    "name": "KickOff.View",
+    "rootNamespace": "KickOff.View",
+    "references": [ "KickOff.Core" ]
+}
