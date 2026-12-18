@@ -3,7 +3,6 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace KickOff.Editor
@@ -16,7 +15,6 @@ namespace KickOff.Editor
     public static class BuildScript
     {
         private const string OutputPath = "Builds/WebGL/kickoff";
-        private const string BootstrapScenePath = "Assets/KickOffBootstrap_Temp.unity";
 
         [MenuItem("KickOff/Build WebGL")]
         public static void BuildWebGL()
@@ -28,28 +26,13 @@ namespace KickOff.Editor
                 .Select(scene => scene.path)
                 .ToArray();
 
-            if (scenes.Length > 0)
+            if (scenes.Length == 0)
             {
-                Build(scenes);
-                return;
+                throw new BuildFailedException(
+                    "No scene is enabled in Build Settings. Run KickOff > Generate Match Scene.");
             }
 
-            // Until the project has a scene in Build Settings, build a throwaway one.
-            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
-            {
-                return;
-            }
-
-            try
-            {
-                CreateBootstrapScene();
-                Build(new[] { BootstrapScenePath });
-            }
-            finally
-            {
-                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                AssetDatabase.DeleteAsset(BootstrapScenePath);
-            }
+            Build(scenes);
         }
 
         private static void ApplySettings()
@@ -64,21 +47,6 @@ namespace KickOff.Editor
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
             PlayerSettings.WebGL.template = "PROJECT:Albissus-KickOff";
             AssetDatabase.SaveAssets();
-        }
-
-        private static void CreateBootstrapScene()
-        {
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var camera = new GameObject("Main Camera", typeof(Camera)) { tag = "MainCamera" }.GetComponent<Camera>();
-            camera.orthographic = true;
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color32(0x0f, 0x51, 0x32, 0xff); // pitch, STYLE.md
-            camera.transform.position = new Vector3(0f, 0f, -10f);
-
-            if (!EditorSceneManager.SaveScene(scene, BootstrapScenePath))
-            {
-                throw new BuildFailedException("Could not save the temporary scene " + BootstrapScenePath);
-            }
         }
 
         private static void Build(string[] scenes)
