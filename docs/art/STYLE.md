@@ -70,6 +70,9 @@ The files are in `Assets/_Project/Art/Placeholder/Resources/Placeholder/`.
 | 30 | pieces |
 | 40 | selection brackets |
 | 50 | ball |
+| 60, 61 | aim marker: ink edge, then paper |
+
+- The aim marker is an arrow built from `spr_square` (a shaft and a diamond tip), from the edge of the carrier's token to 0.85 units out, turned about the carrier (`BoardView`).
 
 - A carried ball sits at the carrier's position plus (0.28, -0.28), so the piece stays readable. A loose ball sits at the cell centre.
 - Set the camera background to pitch, which hides any hairline between tiles.

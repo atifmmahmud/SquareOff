@@ -93,6 +93,72 @@ namespace KickOff.Tests.EditMode
             Assert.That(_match.Log.Count, Is.EqualTo(MatchState.TotalTurns));
         }
 
+        private Transform Marker => _view.transform.Find("Aim");
+
+        [Test]
+        public void TappingTheCarrierTwiceShowsATurningMarker()
+        {
+            uint before = _state.ComputeHash();
+            Press("c4");
+            Assert.That(Marker.gameObject.activeSelf, Is.False);
+            Assert.That(_controller.AimDirection, Is.Null);
+
+            Press("c4");
+
+            Assert.That(Marker.gameObject.activeSelf, Is.True);
+            Assert.That((Vector2)Marker.localPosition, Is.EqualTo(BoardLayout.CellToWorld(Cell.Parse("c4"))));
+            Assert.That(Shown("spr_highlight_valid"), Is.Zero);
+            Assert.That(_controller.AimDirection, Is.EqualTo(0));
+
+            // Outfield Kick Accuracy 5: a quarter circle in half a second, toward column f.
+            _controller.Tick(0.5f);
+            Assert.That(_controller.AimDirection, Is.EqualTo(64));
+            Assert.That(Vector3.Distance(Marker.up, Vector3.right), Is.LessThan(0.001f));
+            Assert.That(_state.ComputeHash(), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void APressLocksTheDirectionUntilReleased()
+        {
+            Press("c4");
+            Press("c4");
+            _controller.Release();
+            _controller.Tick(0.5f);
+
+            _controller.Press(null);
+            _controller.Tick(0.3f);
+            Assert.That(_controller.AimDirection, Is.EqualTo(64));
+            Assert.That(Marker.gameObject.activeSelf, Is.True);
+
+            _controller.Release();
+            _controller.Tick(0.5f);
+            Assert.That(_controller.AimDirection, Is.EqualTo(128));
+        }
+
+        [Test]
+        public void TheKeepersMarkerTurnsFasterThanAnOutfieldPieces()
+        {
+            _state.GiveBall(_state.GetPiece(Team.Home, 0));
+
+            Press("c1");
+            Press("c1");
+            _controller.Tick(0.4f);
+
+            Assert.That(_controller.AimDirection, Is.EqualTo(64));
+        }
+
+        [Test]
+        public void FinishTurnEndsAiming()
+        {
+            Press("c4");
+            Press("c4");
+
+            _controller.FinishTurn();
+
+            Assert.That(Marker.gameObject.activeSelf, Is.False);
+            Assert.That(_controller.AimDirection, Is.Null);
+        }
+
         [Test]
         public void MissingPartsThrow()
         {

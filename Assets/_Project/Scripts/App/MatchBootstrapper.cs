@@ -17,15 +17,21 @@ namespace KickOff.App
         // Pitch, docs/art/STYLE.md. It also hides any hairline between tiles.
         private static readonly Color PitchColour = new Color32(0x0f, 0x51, 0x32, 0xff);
 
+        private MatchController _controller;
+
         private void Start()
         {
             Camera matchCamera = CreateCamera();
             var view = new GameObject("Board").AddComponent<BoardView>();
-            var controller = new MatchController(new Match(Seed), view);
+            _controller = new MatchController(new Match(Seed), view);
 
             var pointer = new GameObject("Pointer").AddComponent<PointerPress>();
-            pointer.Pressed += position => controller.Press(BoardLayout.ScreenToCell(matchCamera, position));
+            pointer.Pressed += position => _controller.Press(BoardLayout.ScreenToCell(matchCamera, position));
+            pointer.Released += _controller.Release;
         }
+
+        // Input is processed before Update, so a press locks the direction that is on screen.
+        private void Update() => _controller?.Tick(Time.deltaTime);
 
         private static Camera CreateCamera()
         {

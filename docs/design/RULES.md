@@ -159,6 +159,9 @@ A marker circles the carrier, and pressing the pointer locks its direction as on
 - Byte 0 points toward row 8, 64 toward column f, 128 toward row 1, 192 toward column a. These are pitch directions, the same for both teams. The angle is `byte * 360 / 256` degrees, clockwise.
 - One full circle takes `1.0 + 0.2 * KickAccuracy` seconds. It turns clockwise.
 - Example: Kick Accuracy 5 gives 2.0 s per circle. Pressing as the marker points at column f gives byte 64.
+- To aim, tap your ball carrier twice: the first tap selects it and shows its move cells, the second starts the marker at byte 0. The next press, anywhere, locks the direction. There is no Kick button.
+- A carrier that has already moved can still be tapped twice to aim. There is no aiming if the team does not have the ball or has already kicked.
+- Example: the carrier moves from c4 to c6, is tapped once (selected, no move cells) and tapped again (the marker starts).
 
 ### 5.2 Power
 
