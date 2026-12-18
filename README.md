@@ -1,6 +1,6 @@
 # KickOff
 
-Turn-based 5-a-side soccer on a grid. Each side picks any five characters (ninja, pirate, samurai, sumo, monkey, bull, plus a goalkeeper) and plays on a 6 × 8 pitch. On your turn you move any of your pieces once each, then the ball carrier kicks with a spinning aim marker and a hold-to-charge power bar. Tackles and saves are weighted contests on the pieces' stats. Two players play online through Photon PUN 2. It's built in Unity as a top-down 2D game and ships as WebGL.
+Turn-based 5-a-side soccer on a grid. Each side picks any five characters (ninja, pirate, samurai, sumo, monkey, bull, plus a goalkeeper) and plays on a 6 × 8 pitch. On your turn you move any of your pieces once each; placement is final. The ball carrier can move and then kick, or kick first and let the others move after. Kicks use a spinning aim marker and a hold-to-charge power bar. Tackles and saves are weighted contests on the pieces' stats. Two players play online through Photon PUN 2. It's built in Unity as a top-down 2D game and ships as WebGL.
 
 Play it at **https://albissus.ca/kickoff/**.
 
@@ -33,13 +33,27 @@ $env:UNITY_EXE = 'C:\Program Files\Unity\Hub\Editor\6000.0.69f1\Editor\Unity.exe
 ./scripts/setup-git.ps1
 ```
 
-Or set it by hand:
+Or set it by hand from Git Bash:
 
 ```sh
-git config merge.unityyamlmerge.name "Unity SmartMerge (UnityYAMLMerge)"
-git config merge.unityyamlmerge.driver '"C:/Program Files/Unity/Hub/Editor/6000.0.69f1/Editor/Data/Tools/UnityYAMLMerge.exe" merge -p %O %B %A %A'
-git config merge.unityyamlmerge.recursive binary
+git config --replace-all merge.unityyamlmerge.name "Unity SmartMerge (UnityYAMLMerge)"
+git config --replace-all merge.unityyamlmerge.driver "'C:/Program Files/Unity/Hub/Editor/6000.0.69f1/Editor/Data/Tools/UnityYAMLMerge.exe' merge -p %O %B %A %A"
+git config --replace-all merge.unityyamlmerge.recursive binary
 ```
+
+Check that it worked:
+
+```sh
+git config --get-all merge.unityyamlmerge.driver
+```
+
+This should print exactly one line, with the full path in quotes:
+
+```
+'C:/Program Files/Unity/Hub/Editor/6000.0.69f1/Editor/Data/Tools/UnityYAMLMerge.exe' merge -p %O %B %A %A
+```
+
+If the path is cut off at `C:/Program` or you see more than one line, run the setup script again (it replaces the old values).
 
 Without this setting, git falls back to a normal text merge for those files.
 

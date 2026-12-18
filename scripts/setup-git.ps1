@@ -30,12 +30,17 @@ try {
     git lfs install --local
     if ($LASTEXITCODE -ne 0) { throw 'git lfs install failed. Is git-lfs installed?' }
 
-    git config merge.unityyamlmerge.name 'Unity SmartMerge (UnityYAMLMerge)'
-    git config merge.unityyamlmerge.driver "`"$yamlMerge`" merge -p %O %B %A %A"
-    git config merge.unityyamlmerge.recursive binary
+    # git runs the driver through sh, so single quotes keep the path with
+    # spaces together. Embedded double quotes are dropped by Windows
+    # PowerShell 5.1 when it passes arguments to native programs.
+    # --replace-all keeps exactly one value per key on reruns.
+    git config --replace-all merge.unityyamlmerge.name 'Unity SmartMerge (UnityYAMLMerge)'
+    git config --replace-all merge.unityyamlmerge.driver "'$yamlMerge' merge -p %O %B %A %A"
+    git config --replace-all merge.unityyamlmerge.recursive binary
+    if ($LASTEXITCODE -ne 0) { throw 'git config failed.' }
 
     Write-Host "Git LFS hooks installed."
-    Write-Host "merge.unityyamlmerge.driver = $(git config merge.unityyamlmerge.driver)"
+    Write-Host "merge.unityyamlmerge.driver = $(git config --get-all merge.unityyamlmerge.driver)"
 }
 finally {
     Pop-Location
