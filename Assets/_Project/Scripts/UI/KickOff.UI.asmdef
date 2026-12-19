@@ -1,0 +1,5 @@
+{
+    "name": "KickOff.UI",
+    "rootNamespace": "KickOff.UI",
+    "references": [ "KickOff.Core", "UnityEngine.UI", "Unity.TextMeshPro" ]
+}
