@@ -54,8 +54,19 @@ namespace KickOff.Core
             if (picksUpBall)
                 state.GiveBall(piece);
 
-            // KO-019: the tackle of RULES.md 7.1 is resolved here, once the piece has arrived.
-            return new MoveResult(from, Destination, picksUpBall);
+            // Tackle (RULES.md 7.1): ending next to the opposing carrier contests at once.
+            // A carrier moving next to opponents, or a piece that just took a loose ball, does not.
+            ContestResult? tackle = null;
+            Piece carrier = state.BallCarrier;
+            if (carrier != null && carrier.Team != piece.Team && carrier.Cell.IsAdjacentTo(Destination))
+            {
+                ContestResult contest = Contests.Roll(state, ContestKind.Tackle, Destination, piece, carrier);
+                tackle = contest;
+                if (contest.TakerWon)
+                    state.GiveBall(piece);
+            }
+
+            return new MoveResult(from, Destination, picksUpBall, tackle);
         }
     }
 }
