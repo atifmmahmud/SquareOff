@@ -50,6 +50,37 @@ namespace KickOff.Core
         /// <summary>The xorshift state used by contests, never zero (RULES.md 7.4).</summary>
         public uint RandomState { get; internal set; }
 
+        /// <summary>
+        /// Null while the match is on. Once it is over: more goals win, equal scores are a
+        /// draw (RULES.md 9.4). Derived from the score, so the hash already covers it.
+        /// </summary>
+        public MatchResult? Result
+        {
+            get
+            {
+                if (!IsMatchOver)
+                    return null;
+                if (HomeScore == AwayScore)
+                    return MatchResult.Draw;
+                return HomeScore > AwayScore ? MatchResult.HomeWin : MatchResult.AwayWin;
+            }
+        }
+
+        /// <summary>The team with more goals once the match is over, or null while it is on or drawn.</summary>
+        public Team? Winner
+        {
+            get
+            {
+                MatchResult? result = Result;
+                if (result == MatchResult.HomeWin)
+                    return Team.Home;
+                return result == MatchResult.AwayWin ? Team.Away : (Team?)null;
+            }
+        }
+
+        /// <summary>How many of its 10 turns the team to play is on in this half, 1 to 10 (RULES.md 9.1).</summary>
+        public int TurnInHalf => ((TurnNumber - 1) % TurnsPerHalf) / 2 + 1;
+
         public int Half => TurnNumber <= TurnsPerHalf ? 1 : 2;
 
         /// <summary>Home takes the odd turns in the first half, Away in the second (RULES.md 9.1).</summary>
@@ -130,18 +161,36 @@ namespace KickOff.Core
 
         /// <summary>
         /// Finish Turn: the other turn number's team plays, with its pieces free to move.
-        /// After the last turn the match is over and the number stays at 40.
+        /// The 20th turn leads to the second half's kickoff (RULES.md 9.2) and a goal to the
+        /// restart of RULES.md 8.1; after the 40th the match is over and the number stays at 40.
         /// </summary>
-        internal void PassPlay()
+        /// <param name="goal">True if the turn ended on a goal, which was already added to the score.</param>
+        internal void PassPlay(bool goal = false)
         {
             ClearTurnFlags();
             IsKickoffTurn = false;
 
-            // KO-020: half time (the kickoff reset after turn 20), goals and the result go here.
             if (TurnNumber == TotalTurns)
+            {
                 IsMatchOver = true;
+                return;
+            }
+
+            TurnNumber++;
+
+            // The team to play after a goal is the one that did not just play, and Away takes
+            // turn 21 whoever scored, so TeamToPlay is the kicking-off team either way.
+            if (goal || TurnNumber == TurnsPerHalf + 1)
+                ResetToKickoff();
+        }
+
+        /// <summary>Adds a goal to the team's score (RULES.md 9.3).</summary>
+        internal void AddGoal(Team scorer)
+        {
+            if (scorer == Team.Home)
+                HomeScore++;
             else
-                TurnNumber++;
+                AwayScore++;
         }
 
         internal void ClearTurnFlags()

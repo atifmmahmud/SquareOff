@@ -29,17 +29,22 @@ namespace KickOff.Core
         /// <summary>The save and interception contests rolled, in order. Empty if none.</summary>
         public IReadOnlyList<ContestResult> Contests { get; }
 
-        /// <summary>The piece holding the ball after the kick, or null if it lies loose on <see cref="To"/>.</summary>
+        /// <summary>
+        /// The piece holding the ball after the kick, or null if it lies loose on <see cref="To"/>
+        /// or the kick was a goal.
+        /// </summary>
         public Piece Holder { get; }
 
-        public bool IsLoose => Holder == null;
+        public bool IsLoose => Holder == null && !IsGoal;
+
+        /// <summary>True if the kick scored (RULES.md 9.3). The turn is over and play restarts at a kickoff.</summary>
+        public bool IsGoal => GoalFor.HasValue;
 
         /// <summary>True if the ball entered a goal cell, whoever then held it (RULES.md 6.3 step 2).</summary>
         public bool ReachedGoalCell { get; }
 
         /// <summary>
-        /// The team a goal counts for, or null if no goal. Scoring itself is KO-020; until then
-        /// the state only holds the ball where it stopped.
+        /// The team a goal counts for, or null if no goal. Own goals count for the opponent.
         /// </summary>
         public Team? GoalFor { get; }
 
