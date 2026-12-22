@@ -55,7 +55,8 @@ namespace KickOff.Core
         /// <summary>
         /// Kicks the ball and records the kicker, resolving the path in the order of RULES.md 6.3:
         /// save, goal cell, landing cell, then interceptions on the way. A piece where the ball
-        /// ends takes it, and an empty cell leaves it loose.
+        /// ends takes it, and an empty cell leaves it loose. A goal adds to the score and leaves
+        /// the ball where it was: <see cref="Match"/> then ends the turn and resets for the kickoff.
         /// </summary>
         /// <exception cref="InvalidOperationException">The kick is illegal. The state is unchanged.</exception>
         internal KickResult Apply(MatchState state)
@@ -99,13 +100,14 @@ namespace KickOff.Core
                 Piece occupant = state.PieceAt(cell);
 
                 // Step 2: a goal cell stops the ball. The kicker's own keeper on it takes the
-                // ball. Otherwise it is a goal for the other end's attackers. KO-020 scores it;
-                // until then whoever stands there keeps the ball and an empty cell holds it loose.
+                // ball. Otherwise it is a goal for the team attacking that end, whoever
+                // stands there.
                 if (Board.IsGoalCell(cell))
                 {
                     reachedGoal = true;
-                    holder = occupant;
-                    if (occupant == null || occupant.Team != kicker.Team)
+                    if (occupant != null && occupant.Team == kicker.Team)
+                        holder = occupant;
+                    else
                         goalFor = Board.GoalOwner(cell) == Team.Home ? Team.Away : Team.Home;
                     break;
                 }
@@ -137,7 +139,12 @@ namespace KickOff.Core
             }
 
             state.SetKicker(kicker);
-            if (holder != null)
+            if (goalFor.HasValue)
+            {
+                // The ball is dead. The score changes now and Match ends the turn (RULES.md 9.3).
+                state.AddGoal(goalFor.Value);
+            }
+            else if (holder != null)
                 state.GiveBall(holder);
             else
                 state.SetLooseBall(entered[entered.Count - 1]);
