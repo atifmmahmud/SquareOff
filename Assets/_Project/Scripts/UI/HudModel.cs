@@ -1,0 +1,171 @@
+using System;
+using KickOff.Core;
+
+namespace KickOff.UI
+{
+    /// <summary>
+    /// What the HUD says and which buttons work. Plain C# so it is tested without a scene:
+    /// <see cref="HudView"/> only draws it. It never changes the match; Finish Turn is
+    /// passed on through <see cref="FinishConfirmed"/>.
+    /// </summary>
+    public sealed class HudModel
+    {
+        public const string FinishLabel = "Finish Turn";
+        public const string ConfirmLabel = "Finish";
+        public const string CancelLabel = "Keep playing";
+
+        private int _turn;
+
+        /// <summary>
+        /// Ask before Finish Turn (RULES.md 3.1: a turn is final). A setting in KO-054, on by default.
+        /// </summary>
+        public bool ConfirmBeforeFinish { get; set; } = true;
+
+        public int HomeScore { get; private set; }
+
+        public int AwayScore { get; private set; }
+
+        public Team TeamToPlay { get; private set; }
+
+        public bool IsMatchOver { get; private set; }
+
+        /// <summary>"Half 1, turn 3 of 10", or "Full time" once the match is over (RULES.md 9.1).</summary>
+        public string TurnText { get; private set; } = string.Empty;
+
+        /// <summary>"Home to play", "Away to kick off", or empty when the match is over.</summary>
+        public string WhoseTurnText { get; private set; } = string.Empty;
+
+        /// <summary>Why the ball or the turn changed, or empty.</summary>
+        public string MessageText { get; private set; } = string.Empty;
+
+        /// <summary>"Full time: Home win, 3–1", or empty while the match is on.</summary>
+        public string ResultText { get; private set; } = string.Empty;
+
+        /// <summary>False after a goal until the first action of the next turn, and once the match is over.</summary>
+        public bool FinishEnabled { get; private set; }
+
+        /// <summary>True while the inline "Finish this turn?" question is showing.</summary>
+        public bool IsConfirming { get; private set; }
+
+        public string ConfirmPrompt => $"Finish {TeamName(TeamToPlay)}'s turn? Moves are final.";
+
+        public event Action FinishConfirmed;
+
+        /// <summary>Raised when anything the HUD shows changed.</summary>
+        public event Action Changed;
+
+        /// <param name="goalScorer">The team credited with the goal that ended the last turn, if no action has followed.</param>
+        /// <param name="lastTurnover">The surrounded-carrier turnover that ended the last turn, if any.</param>
+        /// <param name="canFinishTurn">Whether the controller will accept Finish Turn.</param>
+        public void Refresh(MatchState state, Team? goalScorer, Turnover? lastTurnover, bool canFinishTurn)
+        {
+            if (state == null)
+                throw new ArgumentNullException(nameof(state));
+
+            HomeScore = state.HomeScore;
+            AwayScore = state.AwayScore;
+            TeamToPlay = state.TeamToPlay;
+            IsMatchOver = state.IsMatchOver;
+            TurnText = TurnLabel(state);
+            WhoseTurnText = state.IsMatchOver
+                ? string.Empty
+                : $"{TeamName(state.TeamToPlay)} to {(state.IsKickoffTurn ? "kick off" : "play")}";
+            ResultText = ResultLabel(state);
+            MessageText = Message(state, goalScorer, lastTurnover);
+            FinishEnabled = canFinishTurn && !state.IsMatchOver;
+
+            // A new turn, or a turn that cannot be finished, drops a question left open.
+            if (state.TurnNumber != _turn || !FinishEnabled)
+                IsConfirming = false;
+            _turn = state.TurnNumber;
+
+            Changed?.Invoke();
+        }
+
+        /// <summary>The Finish Turn button. Asks first when <see cref="ConfirmBeforeFinish"/> is on.</summary>
+        public void PressFinish()
+        {
+            if (!FinishEnabled)
+                return;
+
+            if (ConfirmBeforeFinish)
+            {
+                IsConfirming = true;
+                Changed?.Invoke();
+            }
+            else
+            {
+                FinishConfirmed?.Invoke();
+            }
+        }
+
+        /// <summary>The "Finish" answer. Does nothing unless the question is showing.</summary>
+        public void Confirm()
+        {
+            if (!IsConfirming)
+                return;
+
+            IsConfirming = false;
+            if (FinishEnabled)
+                FinishConfirmed?.Invoke();
+            else
+                Changed?.Invoke();
+        }
+
+        /// <summary>The "Keep playing" answer, or a press on the pitch. Play goes on.</summary>
+        public void Cancel()
+        {
+            if (!IsConfirming)
+                return;
+
+            IsConfirming = false;
+            Changed?.Invoke();
+        }
+
+        public static string TeamName(Team team) => team == Team.Home ? "Home" : "Away";
+
+        /// <summary>Round shape for Home, rounded square for Away (docs/art/STYLE.md).</summary>
+        public static string ShapeName(Team team) => team == Team.Home ? "circle" : "square";
+
+        public static string TurnLabel(MatchState state)
+        {
+            if (state.IsMatchOver)
+                return "Full time";
+            return $"Half {state.Half}, turn {state.TurnInHalf} of {MatchState.TurnsPerHalf / 2}";
+        }
+
+        public static string ResultLabel(MatchState state)
+        {
+            MatchResult? result = state.Result;
+            if (!result.HasValue)
+                return string.Empty;
+
+            string score = $"{state.HomeScore}\u2013{state.AwayScore}";
+            switch (result.Value)
+            {
+                case MatchResult.HomeWin: return $"Full time: Home win, {score}";
+                case MatchResult.AwayWin: return $"Full time: Away win, {score}";
+                default: return $"Full time: Draw, {score}";
+            }
+        }
+
+        private static string Message(MatchState state, Team? goalScorer, Turnover? turnover)
+        {
+            if (goalScorer.HasValue)
+            {
+                string goal = $"Goal for {TeamName(goalScorer.Value)}!";
+                if (state.IsMatchOver)
+                    return goal;
+                return $"{goal} {TeamName(state.TeamToPlay)} kicks off. Tap the pitch to begin the turn.";
+            }
+
+            if (turnover.HasValue && !state.IsMatchOver)
+            {
+                Turnover t = turnover.Value;
+                return $"{TeamName(t.From)}'s carrier was surrounded: {TeamName(t.To)} took the ball at {t.ToCell}.";
+            }
+
+            return string.Empty;
+        }
+    }
+}
