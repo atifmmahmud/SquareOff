@@ -452,8 +452,8 @@ namespace KickOff.Tests.EditMode
             Assert.That(result.To, Is.EqualTo(At("e8")));
             Assert.That(result.ReachedGoalCell, Is.True);
             Assert.That(result.GoalFor, Is.EqualTo(Team.Home));
-            Assert.That(_state.BallCell, Is.EqualTo(At("e8")));
-            Assert.That(_state.BallCarrier, Is.Null);
+            Assert.That(_state.HomeScore, Is.EqualTo(1));
+            Assert.That(_state.TeamToPlay, Is.EqualTo(Team.Away));
         }
 
         [Test]
@@ -526,7 +526,7 @@ namespace KickOff.Tests.EditMode
             Assert.That(result.To, Is.EqualTo(At("c1")));
             Assert.That(result.ReachedGoalCell, Is.True);
             Assert.That(result.GoalFor, Is.EqualTo(Team.Away));
-            Assert.That(_state.BallCarrier, Is.Null);
+            Assert.That(_state.AwayScore, Is.EqualTo(1));
         }
 
         [Test]
