@@ -39,6 +39,13 @@ namespace KickOff.Core
         /// <summary>The finished turns, oldest first.</summary>
         public IReadOnlyList<TurnBatch> Log { get; }
 
+        /// <summary>
+        /// The surrounded-carrier turnover (RULES.md 7.3) that ended the last finished turn, or
+        /// null if that turn had none. Set by <see cref="FinishTurn"/>, so it is the same for a
+        /// turn played here and a turn received through <see cref="Apply"/>.
+        /// </summary>
+        public Turnover? LastTurnover { get; private set; }
+
         /// <summary>The kick of the turn in progress, or null.</summary>
         public KickCommand? TurnKick => _kick;
 
@@ -89,9 +96,12 @@ namespace KickOff.Core
             if (State.IsMatchOver)
                 throw new InvalidOperationException("The match is over.");
 
-            // KO-022: the surrounded carrier turnover (RULES.md 7.3) is resolved here,
-            // while TeamToPlay is still the team finishing. It is not checked on a goal turn.
-            return Complete(goal: false);
+            // The surrounded carrier turnover (RULES.md 7.3) is resolved here, while TeamToPlay
+            // is still the team finishing. A goal turn never reaches this method.
+            Turnover? turnover = State.ResolveSurroundedCarrier();
+            TurnBatch turn = Complete(goal: false);
+            LastTurnover = turnover;
+            return turn;
         }
 
         private TurnBatch Complete(bool goal)
@@ -101,6 +111,7 @@ namespace KickOff.Core
                 : new TurnBatch(_moves);
 
             State.PassPlay(goal);
+            LastTurnover = null;
 
             _moves.Clear();
             _kick = null;
