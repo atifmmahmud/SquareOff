@@ -324,6 +324,72 @@ namespace KickOff.Tests.EditMode
             Assert.That(_controller.AimDirection, Is.Null);
         }
 
+        // Home carrier on c6 with nobody in the way, not a kickoff turn: a tap kick north is a goal.
+        private void SetUpGoalChance()
+        {
+            _state.IsKickoffTurn = false;
+            string[] away = { "a8", "a5", "a6", "f6", "f7" };
+            for (int slot = 0; slot < 5; slot++)
+                _state.PlacePiece(_state.GetPiece(Team.Away, slot), Cell.Parse(away[slot]));
+            _state.PlacePiece(_state.BallCarrier, Cell.Parse("c6"));
+        }
+
+        private void TapKickNorth()
+        {
+            Press("c6");
+            _controller.Release();
+            Press("c6");
+            _controller.Release();
+            _controller.Press(null);
+            _controller.Release();
+        }
+
+        [Test]
+        public void AfterAGoalFinishTurnIsIgnoredUntilTheNextPress()
+        {
+            SetUpGoalChance();
+
+            TapKickNorth();
+
+            Assert.That(_state.HomeScore, Is.EqualTo(1));
+            Assert.That(_state.TurnNumber, Is.EqualTo(2));
+            Assert.That(_controller.GoalScorer, Is.EqualTo(Team.Home));
+            Assert.That(_controller.CanFinishTurn, Is.False);
+
+            _controller.FinishTurn();
+            Assert.That(_state.TurnNumber, Is.EqualTo(2));
+            Assert.That(_match.Log.Count, Is.EqualTo(1));
+
+            _controller.Press(null);
+            Assert.That(_controller.GoalScorer, Is.Null);
+            Assert.That(_controller.CanFinishTurn, Is.True);
+            _controller.FinishTurn();
+            Assert.That(_state.TurnNumber, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void FinishTurnIsIgnoredOnceTheMatchIsOver()
+        {
+            _state.IsMatchOver = true;
+
+            Assert.That(_controller.CanFinishTurn, Is.False);
+            Assert.DoesNotThrow(() => _controller.FinishTurn());
+            Assert.That(_match.Log, Is.Empty);
+        }
+
+        [Test]
+        public void ChangedIsRaisedByPressesAndFinishTurn()
+        {
+            int changes = 0;
+            _controller.Changed += () => changes++;
+
+            Press("c4");
+            _controller.FinishTurn();
+
+            Assert.That(changes, Is.EqualTo(2));
+            Assert.That(_controller.State, Is.SameAs(_state));
+        }
+
         [Test]
         public void MissingPartsThrow()
         {

@@ -1,5 +1,6 @@
 using KickOff.Core;
 using KickOff.Input;
+using KickOff.UI;
 using KickOff.View;
 using UnityEngine;
 
@@ -25,8 +26,23 @@ namespace KickOff.App
             var view = new GameObject("Board").AddComponent<BoardView>();
             _controller = new MatchController(new Match(Seed), view);
 
+            var model = new HudModel();
+            HudView hud = HudView.Create(model);
+            model.FinishConfirmed += _controller.FinishTurn;
+            _controller.Changed += () => model.Refresh(
+                _controller.State, _controller.GoalScorer, _controller.LastTurnover, _controller.CanFinishTurn);
+            model.Refresh(_controller.State, null, null, _controller.CanFinishTurn);
+
             var pointer = new GameObject("Pointer").AddComponent<PointerPress>();
-            pointer.Pressed += position => _controller.Press(BoardLayout.ScreenToCell(matchCamera, position));
+            pointer.Pressed += position =>
+            {
+                // A press on the HUD is for the HUD. A press on the pitch answers "keep playing".
+                if (hud.IsOverHud(position))
+                    return;
+
+                model.Cancel();
+                _controller.Press(BoardLayout.ScreenToCell(matchCamera, position));
+            };
             pointer.Released += _controller.Release;
             pointer.Cancelled += _controller.CancelPress;
         }

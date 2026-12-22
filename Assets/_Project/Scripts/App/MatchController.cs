@@ -18,6 +18,10 @@ namespace KickOff.App
         // Null unless aiming.
         private AimSpin _aim;
 
+        // Set by a goal. A goal ends the turn at once, so the next turn is already in place and
+        // a Finish Turn click meant for the old turn must not end it (RULES.md 9.3).
+        private Team? _goalScorer;
+
         // Null unless the press that locked the aim is held.
         private PowerCharge _charge;
 
@@ -28,6 +32,23 @@ namespace KickOff.App
             _view.Show(_match.State);
         }
 
+        /// <summary>Raised after a press, a release or Finish Turn has changed anything shown.</summary>
+        public event Action Changed;
+
+        public MatchState State => _match.State;
+
+        /// <summary>The surrounded carrier turnover that ended the last turn, or null (RULES.md 7.3).</summary>
+        public Turnover? LastTurnover => _match.LastTurnover;
+
+        /// <summary>The team credited with the goal that ended the last turn, until the next press.</summary>
+        public Team? GoalScorer => _goalScorer;
+
+        /// <summary>
+        /// False when the match is over, and right after a goal until the next press, so the
+        /// Finish Turn that follows a goal cannot end the new kickoff turn by accident.
+        /// </summary>
+        public bool CanFinishTurn => !_match.State.IsMatchOver && !_goalScorer.HasValue;
+
         /// <summary>Where the aim marker points, or null if not aiming.</summary>
         public byte? AimDirection => _aim?.Direction;
 
@@ -35,6 +56,9 @@ namespace KickOff.App
         /// <param name="cell">The pressed cell, or null for a press off the pitch.</param>
         public void Press(Cell? cell)
         {
+            // The first press after a goal is the first action of the new turn.
+            _goalScorer = null;
+
             if (_aim != null)
             {
                 if (_charge == null)
@@ -58,6 +82,7 @@ namespace KickOff.App
 
             ShowSelection();
             ShowAim();
+            Changed?.Invoke();
         }
 
         /// <summary>
@@ -74,7 +99,8 @@ namespace KickOff.App
             _charge = null;
             if (kick.CanApply(_match.State))
             {
-                _match.Kick(kick);
+                KickResult result = _match.Kick(kick);
+                _goalScorer = result.GoalFor;
                 _selection.Clear();
                 _aim = null;
                 _view.Show(_match.State);
@@ -87,6 +113,7 @@ namespace KickOff.App
 
             ShowAim();
             ShowPower();
+            Changed?.Invoke();
         }
 
         /// <summary>
@@ -114,10 +141,13 @@ namespace KickOff.App
             ShowPower();
         }
 
-        /// <summary>Ends the turn and passes play. Does nothing once the match is over.</summary>
+        /// <summary>
+        /// Ends the turn and passes play. Does nothing once the match is over, or while
+        /// <see cref="CanFinishTurn"/> is false after a goal.
+        /// </summary>
         public void FinishTurn()
         {
-            if (_match.State.IsMatchOver)
+            if (!CanFinishTurn)
                 return;
 
             _selection.Clear();
@@ -129,6 +159,7 @@ namespace KickOff.App
             ShowSelection();
             ShowAim();
             ShowPower();
+            Changed?.Invoke();
         }
 
         private void ShowSelection() =>
