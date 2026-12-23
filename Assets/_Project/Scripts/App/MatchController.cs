@@ -149,10 +149,6 @@ namespace KickOff.App
         /// <summary>Turns the aim marker or fills the power bar. Call once a frame.</summary>
         public void Tick(float seconds)
         {
-            // Match over: no motion left to show, so the board rests on the final layout.
-            if (_match.State.IsMatchOver)
-                _view.Settle();
-
             if (_aim == null)
                 return;
 
