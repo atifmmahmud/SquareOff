@@ -310,6 +310,66 @@ namespace KickOff.Tests.EditMode
             Assert.That(_model.HintText, Is.EqualTo("Tap to dismiss"));
         }
 
+        [Test]
+        public void APressOnTheLastStepOfTheCardDismissesItAndIsConsumed()
+        {
+            _model.Enqueue(new[] { Make(ContestKind.Tackle, "d5", Team.Home, 5, 5, true) });
+            _model.Skip();
+
+            // The caller asks whether the card is under the press before the model hides it.
+            bool consumed = _model.Press(overCard: true);
+
+            Assert.That(_model.IsVisible, Is.False);
+            Assert.That(consumed, Is.True);
+        }
+
+        [Test]
+        public void APressOffTheCardSkipsButIsNotConsumed()
+        {
+            _model.Enqueue(new[] { Make(ContestKind.Tackle, "d5", Team.Home, 5, 5, true) });
+
+            Assert.That(_model.Press(overCard: false), Is.False);
+            Assert.That(_model.Step, Is.EqualTo(ContestStep.Result));
+        }
+
+        [Test]
+        public void TickOnlyRedrawsWhileTheBarSettlesOrAStepChanges()
+        {
+            _model.Enqueue(new[] { Make(ContestKind.Tackle, "d5", Team.Home, 5, 5, true) });
+            Run(ContestPopupModel.RevealSeconds + 0.2f);
+            int before = _changed;
+
+            _model.Tick(0.016f);
+            _model.Tick(0.016f);
+            Assert.That(_changed, Is.EqualTo(before));
+
+            Run(ContestPopupModel.OddsSeconds);
+            Assert.That(_changed, Is.GreaterThan(before));
+        }
+
+        [Test]
+        public void ReducedMotionDoesNotRedrawOnEveryTick()
+        {
+            _model.ReducedMotion = true;
+            _model.Enqueue(new[] { Make(ContestKind.Tackle, "d5", Team.Home, 5, 5, true) });
+            int before = _changed;
+
+            _model.Tick(0.016f);
+
+            Assert.That(_changed, Is.EqualTo(before));
+        }
+
+        [Test]
+        public void ContestsOfTheKickThatEndsTheMatchAreNotShown()
+        {
+            _model.Sync(40, false);
+
+            _model.Sync(40, true);
+            _model.Enqueue(new[] { Make(ContestKind.Save, "c8", Team.Away, 7, 5, true, true) });
+
+            Assert.That(_model.IsVisible, Is.False);
+        }
+
         private void Run(float seconds)
         {
             for (float t = 0f; t < seconds; t += 0.1f)

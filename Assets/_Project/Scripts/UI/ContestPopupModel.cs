@@ -150,7 +150,8 @@ namespace KickOff.UI
         /// <summary>Queues contests in the order they were rolled. Shows the first at once if idle.</summary>
         public void Enqueue(IEnumerable<ContestResult> contests)
         {
-            if (contests == null)
+            // Once the match is over the result screen is up: no popups over it.
+            if (contests == null || _wasOver)
                 return;
 
             int added = 0;
@@ -183,6 +184,17 @@ namespace KickOff.UI
             Changed?.Invoke();
         }
 
+        /// <summary>
+        /// A press anywhere on screen. Moves the popup on and returns true if the press landed on
+        /// the card, which then is for the card alone. Pass whether it landed on the card
+        /// <b>before</b> the skip, because a hidden card is not there to be hit.
+        /// </summary>
+        public bool Press(bool overCard)
+        {
+            Skip();
+            return overCard;
+        }
+
         /// <summary>Drops the popup and everything queued.</summary>
         public void Clear()
         {
@@ -202,13 +214,19 @@ namespace KickOff.UI
             if (!IsVisible || seconds <= 0f)
                 return;
 
+            // The bar moves every frame while it settles. After that only a step change redraws.
+            bool settling = !ReducedMotion && Step == ContestStep.Odds && _timer < RevealSeconds;
+            ContestStep before = Step;
+            int shown = _shown;
+            bool visible = IsVisible;
+
             _timer += Math.Min(seconds, MaxStep);
             float limit = Step == ContestStep.Odds ? OddsSeconds : ResultSeconds;
             if (_timer >= limit)
                 Advance();
 
-            // The bar moves every frame while it settles.
-            Changed?.Invoke();
+            if (settling || before != Step || shown != _shown || visible != IsVisible)
+                Changed?.Invoke();
         }
 
         private void Advance()

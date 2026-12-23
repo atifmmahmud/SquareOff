@@ -23,8 +23,8 @@ namespace KickOff.UI
 
         // Reference units (1920 x 1080); 48 reads as 16 px at 360 x 640.
         private const int Body = 48;
-        private const int Heading = 56;
-        private const float BarHeight = 56f;
+        private const int Detail = 40;
+        private const float BarHeight = 28f;
 
         private ContestPopupModel _model;
         private TMP_FontAsset _regular;
@@ -33,7 +33,6 @@ namespace KickOff.UI
         private TMP_Text _title;
         private TMP_Text _count;
         private TMP_Text _result;
-        private TMP_Text _hint;
         private RectTransform _homeSegment;
         private RectTransform _awaySegment;
         private SideColumn _home;
@@ -46,7 +45,6 @@ namespace KickOff.UI
             public TMP_Text Name;
             public TMP_Text Stat;
             public TMP_Text Percent;
-            public TMP_Text Winner;
         }
 
         public static ContestPopupView Create(ContestPopupModel model)
@@ -112,8 +110,8 @@ namespace KickOff.UI
             _panel.SetParent(canvasObject.transform, false);
             _panel.GetComponent<Image>().color = Panel;
             var layout = _panel.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(32, 32, 24, 24);
-            layout.spacing = 12f;
+            layout.padding = new RectOffset(24, 24, 12, 12);
+            layout.spacing = 6f;
             layout.childAlignment = TextAnchor.UpperCenter;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
@@ -121,10 +119,10 @@ namespace KickOff.UI
             layout.childForceExpandHeight = false;
             _panel.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            RectTransform titleRow = NewRow(_panel, "TitleRow", 72f);
-            _title = NewText(titleRow, "Title", Heading, _semiBold, TextAlignmentOptions.Left);
+            RectTransform titleRow = NewRow(_panel, "TitleRow", 56f);
+            _title = NewText(titleRow, "Title", Body, _semiBold, TextAlignmentOptions.Left);
             _title.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
-            _count = NewText(titleRow, "Count", Body, _regular, TextAlignmentOptions.Right);
+            _count = NewText(titleRow, "Count", Detail, _regular, TextAlignmentOptions.Right);
 
             RectTransform sides = NewRow(_panel, "Sides", 0f);
             _home = BuildSide(sides, "Home", circle: true, HomeColour);
@@ -132,11 +130,8 @@ namespace KickOff.UI
 
             BuildBar(_panel);
 
-            _result = NewText(_panel, "Result", Body, _semiBold, TextAlignmentOptions.Center);
-            // Reserved so the card does not jump when the winner appears.
-            _result.gameObject.AddComponent<LayoutElement>().minHeight = 120f;
-            _hint = NewText(_panel, "Hint", Body, _regular, TextAlignmentOptions.Center);
-            _hint.color = new Color(Paper.r, Paper.g, Paper.b, 0.7f);
+            // The winner replaces nothing: it joins the card as one wrapping line, only after the odds.
+            _result = NewText(_panel, "Result", Detail, _semiBold, TextAlignmentOptions.Center);
 
             _model.Changed += Render;
             _aspect = 0f;
@@ -156,13 +151,19 @@ namespace KickOff.UI
             layout.childForceExpandHeight = false;
             column.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
-            // Team shape and name, so the side is never told by colour alone.
-            RectTransform nameRow = NewRow(column, "Name", 56f);
-            NewShape(nameRow, circle, colour, 44f);
+            // Team shape, name and percent on one line, so the side is never told by colour alone.
+            RectTransform nameRow = NewRow(column, "Name", 52f);
+            NewShape(nameRow, circle, colour, 40f);
             var side = new SideColumn { Name = NewText(nameRow, "Label", Body, _semiBold, TextAlignmentOptions.Left) };
-            side.Stat = NewText(column, "Stat", Body, _regular, TextAlignmentOptions.Center);
-            side.Percent = NewText(column, "Percent", 72, _semiBold, TextAlignmentOptions.Center);
-            side.Winner = NewText(column, "Winner", Body, _semiBold, TextAlignmentOptions.Center);
+            side.Name.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            side.Percent = NewText(nameRow, "Percent", Body, _semiBold, TextAlignmentOptions.Right);
+
+            // Role and stat on their own line, sized down to fit rather than wrapping into the row above.
+            side.Stat = NewText(column, "Stat", Detail, _regular, TextAlignmentOptions.Left);
+            side.Stat.enableAutoSizing = true;
+            side.Stat.fontSizeMin = 32f;
+            side.Stat.fontSizeMax = Detail;
+            side.Stat.textWrappingMode = TextWrappingModes.NoWrap;
             return side;
         }
 
@@ -210,32 +211,32 @@ namespace KickOff.UI
             _awaySegment.anchorMax = Vector2.one;
 
             _result.text = _model.ResultText;
-            _hint.text = _model.HintText;
+            _result.gameObject.SetActive(_model.ResultText.Length > 0);
         }
 
         private static void Draw(SideColumn column, ContestSideText side)
         {
-            column.Name.text = $"{side.Name} {side.Role}";
-            column.Stat.text = side.Stat;
+            column.Name.text = side.Name;
             column.Percent.text = $"{side.Percent}%";
-            column.Winner.text = side.IsWinner ? "Winner" : string.Empty;
+            column.Stat.text = $"{side.Role}, {side.Stat}";
         }
 
-        // Compact and near the top, clear of the bottom action panel.
+        // A thin strip. Portrait: just under the HUD info panel (about the top fifth). Landscape:
+        // top centre, above the side panels' vertical extent.
         private void ApplyLayout(bool landscape)
         {
             if (landscape)
             {
-                _panel.anchorMin = _panel.anchorMax = new Vector2(0.5f, 0.9f);
+                _panel.anchorMin = _panel.anchorMax = new Vector2(0.5f, 0.99f);
                 _panel.pivot = new Vector2(0.5f, 1f);
-                _panel.sizeDelta = new Vector2(880f, 0f);
+                _panel.sizeDelta = new Vector2(1000f, 0f);
             }
             else
             {
-                _panel.anchorMin = new Vector2(0f, 0.8f);
-                _panel.anchorMax = new Vector2(1f, 0.8f);
+                _panel.anchorMin = new Vector2(0f, 0.78f);
+                _panel.anchorMax = new Vector2(1f, 0.78f);
                 _panel.pivot = new Vector2(0.5f, 1f);
-                _panel.sizeDelta = new Vector2(-48f, 0f);
+                _panel.sizeDelta = new Vector2(-32f, 0f);
             }
 
             _panel.anchoredPosition = Vector2.zero;

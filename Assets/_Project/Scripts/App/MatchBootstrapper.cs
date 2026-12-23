@@ -48,8 +48,8 @@ namespace KickOff.App
             pointer.Pressed += position =>
             {
                 // A press anywhere moves the popup on. One on the card is only for the card.
-                contests.Skip();
-                if (popup.IsOverPopup(position))
+                // Ask before skipping: a card the press dismisses is gone by the time it is asked.
+                if (contests.Press(popup.IsOverPopup(position)))
                     return;
 
                 // A press on the HUD is for the HUD. A press on the pitch answers "keep playing".

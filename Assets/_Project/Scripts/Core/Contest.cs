@@ -81,8 +81,13 @@ namespace KickOff.Core
         }
 
         /// <summary>True if the piece contests with Save/Reach where it stands now (RULES.md 4.2).</summary>
-        public static bool UsesSaveReach(Piece piece) =>
-            piece.IsGoalkeeper && Board.IsInGoalZone(piece.Team, piece.Cell);
+        public static bool UsesSaveReach(Piece piece)
+        {
+            if (piece == null)
+                throw new ArgumentNullException(nameof(piece));
+
+            return piece.IsGoalkeeper && Board.IsInGoalZone(piece.Team, piece.Cell);
+        }
 
         /// <summary>
         /// The next state of the xorshift32 generator (RULES.md 7.4). Zero maps to 1 so the
