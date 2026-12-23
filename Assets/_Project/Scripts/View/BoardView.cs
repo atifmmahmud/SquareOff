@@ -53,6 +53,9 @@ namespace KickOff.View
         private readonly List<SpriteRenderer> _destinations = new List<SpriteRenderer>();
         private SpriteRenderer _selection;
         private SpriteRenderer[] _pieces;
+        private readonly Vector2[] _layoutPieces = new Vector2[MatchState.PieceCount];
+        private Vector2 _layoutBall;
+        private BoardAnimation _animation;
         private SpriteRenderer _ball;
         private Transform _aim;
         private readonly List<SpriteRenderer> _aimFill = new List<SpriteRenderer>();
@@ -62,12 +65,117 @@ namespace KickOff.View
         private SpriteRenderer _powerFill;
         private readonly List<SpriteRenderer> _powerTicks = new List<SpriteRenderer>();
 
-        /// <summary>Puts everything where the state says it is. Call again after the state changes.</summary>
+        /// <summary>
+        /// Puts everything where the state says it is, at once, and ends any animation. Call again
+        /// after the state changes. See <see cref="Transition"/> for the animated version.
+        /// </summary>
         public void Show(MatchState state)
         {
             if (state == null)
                 throw new ArgumentNullException(nameof(state));
 
+            Animation.Settle();
+            Apply(state);
+            Render();
+        }
+
+        /// <summary>
+        /// Shows the new state, which is already final, and slides what moved from where it was.
+        /// Cosmetic: a running animation is finished first, so the view always rests exactly on the
+        /// layout of the state. Nothing waits for it.
+        /// </summary>
+        /// <param name="ballPath">The cells a kick sent the ball through, or null for any other change.</param>
+        public void Transition(MatchState state, IReadOnlyList<Cell> ballPath = null)
+        {
+            if (state == null)
+                throw new ArgumentNullException(nameof(state));
+
+            bool hadLayout = _pieces != null;
+            var oldPieces = new Vector2[MatchState.PieceCount];
+            if (hadLayout)
+                Array.Copy(_layoutPieces, oldPieces, oldPieces.Length);
+            Vector2 oldBall = hadLayout ? _layoutBall : default;
+
+            Animation.Settle();
+            Apply(state);
+            if (hadLayout && !Animation.ReducedMotion)
+            {
+                var points = new List<AnimPoint>();
+                float[] pieceSeconds = new float[MatchState.PieceCount];
+                for (int i = 0; i < MatchState.PieceCount; i++)
+                {
+                    float cells = Vector2.Distance(oldPieces[i], _layoutPieces[i]);
+                    pieceSeconds[i] = BoardAnimation.PieceDuration(cells);
+                    points.Clear();
+                    points.Add(ToPoint(oldPieces[i]));
+                    points.Add(ToPoint(_layoutPieces[i]));
+                    Animation.Start(i, points, pieceSeconds[i]);
+                }
+
+                points.Clear();
+                points.Add(ToPoint(oldBall));
+                if (ballPath != null)
+                {
+                    foreach (Cell cell in ballPath)
+                        points.Add(ToPoint(BoardLayout.CellToWorld(cell)));
+                }
+
+                points.Add(ToPoint(_layoutBall));
+                float seconds = BoardAnimation.BallDuration(BoardAnimation.PathLength(points));
+                // A ball that rides with a moving carrier keeps the carrier's pace.
+                int carrier = state.BallCarrier == null
+                    ? -1
+                    : (int)state.BallCarrier.Team * MatchState.PiecesPerTeam + state.BallCarrier.Slot;
+                if (ballPath == null && carrier >= 0 && Animation.IsAnimatingTarget(carrier))
+                    seconds = pieceSeconds[carrier];
+                Animation.Start(BallTarget, points, seconds);
+            }
+
+            Render();
+        }
+
+        /// <summary>Moves the animation on. Call once a frame; it costs nothing when nothing moves.</summary>
+        public void Tick(float seconds)
+        {
+            if (!Animation.IsAnimating)
+                return;
+
+            Animation.Advance(seconds);
+            Render();
+        }
+
+        /// <summary>Finishes any animation now, leaving everything on its final cell.</summary>
+        public void Settle()
+        {
+            Animation.Settle();
+            if (_pieces != null)
+                Render();
+        }
+
+        /// <summary>True while anything is sliding.</summary>
+        public bool IsAnimating => Animation.IsAnimating;
+
+        /// <summary>Instant moves for players who ask for less motion. Off by default.</summary>
+        public bool ReducedMotion
+        {
+            get => Animation.ReducedMotion;
+            set
+            {
+                Animation.ReducedMotion = value;
+                if (value)
+                    Settle();
+            }
+        }
+
+        private BoardAnimation Animation => _animation ??= new BoardAnimation(BallTarget + 1);
+
+        private static int BallTarget => MatchState.PieceCount;
+
+        private static AnimPoint ToPoint(Vector2 v) => new AnimPoint(v.x, v.y);
+
+        // Sets the sprites and records where everything belongs. Moves no transforms.
+        private void Apply(MatchState state)
+        {
             if (_pieces == null)
                 Create();
 
@@ -78,11 +186,23 @@ namespace KickOff.View
                 view.name = $"{piece.Team} {piece.Slot}";
                 view.sprite = LoadSprite(PieceSpriteName(piece));
                 view.color = piece.HasMoved ? MovedTint : Color.white;
-                view.transform.localPosition = BoardLayout.CellToWorld(piece.Cell);
+                _layoutPieces[i] = BoardLayout.CellToWorld(piece.Cell);
             }
 
-            _ball.transform.localPosition = BoardLayout.BallPosition(state);
+            _layoutBall = BoardLayout.BallPosition(state);
         }
+
+        // Puts every transform where the animation says, or on its layout position at rest.
+        private void Render()
+        {
+            for (int i = 0; i < MatchState.PieceCount; i++)
+                _pieces[i].transform.localPosition = Position(i, _layoutPieces[i]);
+
+            _ball.transform.localPosition = Position(BallTarget, _layoutBall);
+        }
+
+        private Vector2 Position(int target, Vector2 rest) =>
+            Animation.TryGetPosition(target, out AnimPoint p) ? new Vector2(p.X, p.Y) : rest;
 
         /// <summary>Marks the selected cell and the cells it may go to. Call after <see cref="Show"/>.</summary>
         /// <param name="selected">Null for no selection.</param>
