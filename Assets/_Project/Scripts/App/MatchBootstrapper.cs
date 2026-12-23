@@ -29,9 +29,11 @@ namespace KickOff.App
             var model = new HudModel();
             HudView hud = HudView.Create(model);
             model.FinishConfirmed += _controller.FinishTurn;
+            model.StartRequested += _controller.StartTurn;
             _controller.Changed += () => model.Refresh(
-                _controller.State, _controller.GoalScorer, _controller.LastTurnover, _controller.CanFinishTurn);
-            model.Refresh(_controller.State, null, null, _controller.CanFinishTurn);
+                _controller.State, _controller.GoalScorer, _controller.LastTurnover,
+                _controller.CanFinishTurn, _controller.AwaitingStart);
+            model.Refresh(_controller.State, null, null, _controller.CanFinishTurn, _controller.AwaitingStart);
 
             var contests = new ContestPopupModel();
             ContestPopupView popup = ContestPopupView.Create(contests);

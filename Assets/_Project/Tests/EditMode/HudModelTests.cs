@@ -29,8 +29,9 @@ namespace KickOff.Tests.EditMode
             return state;
         }
 
-        private void Refresh(MatchState state, Team? goal = null, Turnover? turnover = null, bool canFinish = true) =>
-            _model.Refresh(state, goal, turnover, canFinish);
+        private void Refresh(
+            MatchState state, Team? goal = null, Turnover? turnover = null, bool canFinish = true, bool awaiting = false) =>
+            _model.Refresh(state, goal, turnover, canFinish, awaiting);
 
         [TestCase(1, "Half 1, turn 1 of 10", "Home to play")]
         [TestCase(2, "Half 1, turn 1 of 10", "Away to play")]
@@ -123,6 +124,61 @@ namespace KickOff.Tests.EditMode
             Refresh(AtTurn(2, home: 1), Team.Home, canFinish: false);
 
             Assert.That(_model.MessageText, Does.StartWith("Goal for Home! Away kicks off."));
+        }
+
+        [Test]
+        public void AGoalMessageNoLongerAsksToTapThePitch()
+        {
+            Refresh(AtTurn(2, home: 1), Team.Home, canFinish: false, awaiting: true);
+
+            Assert.That(_model.MessageText, Does.Not.Contain("Tap the pitch"));
+        }
+
+        [Test]
+        public void StartTurnShowsInPlaceOfFinishAfterAGoal()
+        {
+            Refresh(AtTurn(2, home: 1), Team.Home, canFinish: false, awaiting: true);
+
+            Assert.That(_model.StartVisible, Is.True);
+            Assert.That(_model.StartPrompt, Is.EqualTo("Away: start the kickoff turn"));
+            Assert.That(HudModel.StartLabel, Is.EqualTo("Start turn"));
+            Assert.That(_model.FinishEnabled, Is.False);
+        }
+
+        [Test]
+        public void StartTurnIsHiddenOtherwise()
+        {
+            Refresh(AtTurn(3));
+            Assert.That(_model.StartVisible, Is.False);
+            Assert.That(_model.StartPrompt, Is.Empty);
+
+            Refresh(AtTurn(40, home: 1, over: true), Team.Home, canFinish: false, awaiting: true);
+            Assert.That(_model.StartVisible, Is.False);
+        }
+
+        [Test]
+        public void PressStartRaisesOnlyWhileShowing()
+        {
+            int started = 0;
+            _model.StartRequested += () => started++;
+
+            Refresh(AtTurn(3));
+            _model.PressStart();
+            Assert.That(started, Is.Zero);
+
+            Refresh(AtTurn(2, home: 1), Team.Home, canFinish: false, awaiting: true);
+            _model.PressStart();
+            Assert.That(started, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FinishCannotBePressedWhileStartShowsEvenIfControllerAllows()
+        {
+            Refresh(AtTurn(2), canFinish: true, awaiting: true);
+
+            Assert.That(_model.FinishEnabled, Is.False);
+            _model.PressFinish();
+            Assert.That(_model.IsConfirming, Is.False);
         }
 
         [Test]
