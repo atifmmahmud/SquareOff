@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using KickOff.Core;
 using TMPro;
 using UnityEngine;
@@ -9,25 +11,22 @@ namespace KickOff.UI
 {
     /// <summary>
     /// Draws a <see cref="HudModel"/> with uGUI, built from code so the scene stays untouched.
-    /// Portrait: score and turn on top, message and buttons below. Landscape: the same two
-    /// panels at the left and right edges, clear of the pitch. No animation.
+    /// Three boxes: the score and turn (Info), the Finish Turn button (Actions), and one small
+    /// Notice box at the top that holds every message and prompt (goal and turnover banner, hint,
+    /// pass reminder, start prompt, finish confirm). The Notice box is sized to its text and sits
+    /// below the safe area: under the score in portrait, in the left strip in landscape, so it covers
+    /// as little pitch as possible. All sizes come from <see cref="HudLayout"/>. No animation.
     /// </summary>
     public sealed class HudView : MonoBehaviour
     {
         // docs/art/STYLE.md palette.
-        private static readonly Color Ink = new Color32(0x1c, 0x1c, 0x1c, 0xff);
         private static readonly Color Paper = new Color32(0xfa, 0xfa, 0xf8, 0xff);
         private static readonly Color Gold = new Color32(0xf5, 0x9e, 0x0b, 0xff);
+        private static readonly Color Ink = new Color32(0x1c, 0x1c, 0x1c, 0xff);
         private static readonly Color HomeColour = new Color32(0xf5, 0x9e, 0x0b, 0xff);
         private static readonly Color AwayColour = new Color32(0x38, 0xbd, 0xf8, 0xff);
-        private static readonly Color Panel = new Color(0x1c / 255f, 0x1c / 255f, 0x1c / 255f, 0.9f);
+        private static readonly Color Panel = new Color(0x1c / 255f, 0x1c / 255f, 0x1c / 255f, 0.88f);
         private static readonly Color Disabled = new Color32(0x6b, 0x6b, 0x66, 0xff);
-
-        // Sizes are in reference units (1920 x 1080). At 360 x 640 the scale is about one third,
-        // so 48 reads as 16 px.
-        private const int Body = 48;
-        private const int Big = 72;
-        private const float ButtonHeight = 120f;
 
         private HudModel _model;
         private Canvas _canvas;
@@ -35,6 +34,7 @@ namespace KickOff.UI
         private TMP_FontAsset _semiBold;
         private RectTransform _info;
         private RectTransform _actions;
+        private RectTransform _notice;
         private Image _turnShape;
         private TMP_Text _homeScore;
         private TMP_Text _awayScore;
@@ -55,6 +55,11 @@ namespace KickOff.UI
         private GameObject _messageRow;
         private TMP_Text _reminder;
         private GameObject _hintDismiss;
+        private bool _landscape;
+        private float _infoHeight = -1f;
+
+        // Everything whose size depends on the screen registers here and is reapplied when it changes.
+        private readonly List<Action<float, float>> _metrics = new List<Action<float, float>>();
 
         public static HudView Create(HudModel model)
         {
@@ -66,11 +71,13 @@ namespace KickOff.UI
         /// <summary>True if a press at this screen position lands on the HUD, so the pitch must ignore it.</summary>
         public bool IsOverHud(Vector2 screenPosition)
         {
-            // The only things on this canvas are the two panels and what they hold, and the overlay
+            // The only things on this canvas are the boxes and what they hold, and the overlay
             // canvas has no camera, so a rectangle test gives the answer a raycast did, with no
             // per-move garbage (WebGL).
             return RectTransformUtility.RectangleContainsScreenPoint(_info, screenPosition, null)
-                || RectTransformUtility.RectangleContainsScreenPoint(_actions, screenPosition, null);
+                || (_actions.gameObject.activeSelf && RectTransformUtility.RectangleContainsScreenPoint(_actions, screenPosition, null))
+                || (_notice.gameObject.activeSelf
+                    && RectTransformUtility.RectangleContainsScreenPoint(_notice, screenPosition, null));
         }
 
         private void OnDestroy()
@@ -81,13 +88,29 @@ namespace KickOff.UI
 
         private void Update()
         {
-            // The side width depends on the size, not only the aspect, so any change re-lays out.
+            // The side width and every size depend on the screen size, not only the aspect.
             var size = new Vector2Int(Screen.width, Screen.height);
             if (size != _screenSize)
             {
                 _screenSize = size;
-                float aspect = size.y > 0 ? size.x / (float)size.y : 1f;
-                ApplyLayout(aspect >= 1.6f);
+                _landscape = HudLayout.IsLandscape(size.x, size.y);
+                foreach (Action<float, float> apply in _metrics)
+                    apply(size.x, size.y);
+                ApplyLayout();
+            }
+        }
+
+        // In portrait the Notice box hangs under the score box, whose height the layout sets.
+        private void LateUpdate()
+        {
+            if (_landscape || _notice == null)
+                return;
+
+            float height = _info.rect.height;
+            if (!Mathf.Approximately(height, _infoHeight))
+            {
+                _infoHeight = height;
+                PlaceNotice();
             }
         }
 
@@ -114,6 +137,8 @@ namespace KickOff.UI
             BuildInfo(_info);
             _actions = NewPanel(canvasObject.transform, "Actions");
             BuildActions(_actions);
+            _notice = NewPanel(canvasObject.transform, "Notice");
+            BuildNotice(_notice);
 
             _model.Changed += Render;
             _screenSize = Vector2Int.zero;
@@ -123,21 +148,22 @@ namespace KickOff.UI
 
         private void BuildInfo(RectTransform panel)
         {
-            RectTransform scoreRow = NewRow(panel, "Score", 150f);
+            RectTransform scoreRow = NewRow(panel, "Score");
             _homeScore = NewScoreColumn(scoreRow, "Home", circle: true, HomeColour);
-            NewText(scoreRow, "Dash", Big, _regular, TextAlignmentOptions.Center, 40f).text = "\u2013";
+            TMP_Text dash = NewText(scoreRow, "Dash", TextKind.Score, _regular, TextAlignmentOptions.Center);
+            dash.text = "\u2013";
             _awayScore = NewScoreColumn(scoreRow, "Away", circle: false, AwayColour);
             // The turn counter and the Help button share a row, so Help costs no height at 360 px.
-            RectTransform turnRow = NewRow(panel, "TurnRow", 96f);
-            _turn = NewText(turnRow, "Turn", Body, _regular, TextAlignmentOptions.Center);
+            RectTransform turnRow = NewRow(panel, "TurnRow");
+            _turn = NewText(turnRow, "Turn", TextKind.Body, _regular, TextAlignmentOptions.Center);
             _turn.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
             Button help = NewButton(turnRow, "Help", HudModel.HelpLabel, out _);
             help.onClick.AddListener(_model.PressHelp);
-            SmallButton(help, 216f);
+            SmallButton(help);
 
-            RectTransform whoseRow = NewRow(panel, "Whose", 72f);
-            _turnShape = NewShape(whoseRow, circle: true, HomeColour, 48f);
-            _whose = NewText(whoseRow, "WhoseText", Body, _semiBold, TextAlignmentOptions.Left, 420f);
+            RectTransform whoseRow = NewRow(panel, "Whose");
+            _turnShape = NewShape(whoseRow, circle: true, HomeColour);
+            _whose = NewText(whoseRow, "WhoseText", TextKind.Body, _regular, TextAlignmentOptions.Left);
         }
 
         // Team shape and name over the goals, so a team is never told by colour alone.
@@ -146,53 +172,55 @@ namespace KickOff.UI
             RectTransform column = NewColumn(parent, team + "Column");
             column.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
             column.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
-            RectTransform nameRow = NewRow(column, "Name", 56f);
-            NewShape(nameRow, circle, colour, 44f);
-            TMP_Text label = NewText(nameRow, "Label", Body - 8, _semiBold, TextAlignmentOptions.Left);
+            RectTransform nameRow = NewRow(column, "Name");
+            NewShape(nameRow, circle, colour);
+            TMP_Text label = NewText(nameRow, "Label", TextKind.Body, _semiBold, TextAlignmentOptions.Left);
             label.text = team;
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 28f;
-            label.fontSizeMax = Body - 8;
             label.textWrappingMode = TextWrappingModes.NoWrap;
-            return NewText(column, "Goals", Big, _semiBold, TextAlignmentOptions.Center);
+            return NewText(column, "Goals", TextKind.Score, _semiBold, TextAlignmentOptions.Center);
         }
 
         private void BuildActions(RectTransform panel)
         {
-            _result = NewText(panel, "Result", Big, _semiBold, TextAlignmentOptions.Center);
-            RectTransform messageRow = NewRow(panel, "MessageRow", 0f);
-            _messageRow = messageRow.gameObject;
-            _message = NewText(messageRow, "Message", Body, _regular, TextAlignmentOptions.Center);
-            _message.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
-            Button gotIt = NewButton(messageRow, "Got It", HudModel.HintDismissLabel, out _);
-            gotIt.onClick.AddListener(_model.DismissHint);
-            SmallButton(gotIt, 216f);
-            _hintDismiss = gotIt.gameObject;
-
-            // Below the message, never in place of it. Smaller than body text but still 16 px at 360 wide.
-            _reminder = NewText(panel, "Reminder", Body, _regular, TextAlignmentOptions.Center);
-            _reminder.color = Gold;
-
-            RectTransform startHolder = NewColumn(panel, "StartRow");
-            _startRow = startHolder.gameObject;
-            RectTransform startWho = NewRow(startHolder, "StartWho", 72f);
-            _startShape = NewShape(startWho, circle: true, HomeColour, 48f);
-            _startPrompt = NewText(startWho, "StartPrompt", Body, _semiBold, TextAlignmentOptions.Left, 420f);
-            NewButton(startHolder, "Start Turn", HudModel.StartLabel, out _).onClick.AddListener(_model.PressStart);
-
-            RectTransform finishHolder = NewRow(panel, "FinishRow", ButtonHeight);
+            RectTransform finishHolder = NewRow(panel, "FinishRow");
             _finishRow = finishHolder.gameObject;
             _finish = NewButton(finishHolder, "Finish Turn", HudModel.FinishLabel, out _finishLabel);
             _finish.onClick.AddListener(_model.PressFinish);
 
-            RectTransform backHolder = NewRow(panel, "BackRow", ButtonHeight);
+            RectTransform backHolder = NewRow(panel, "BackRow");
             _backRow = backHolder.gameObject;
             NewButton(backHolder, "Back To Menu", HudModel.BackToMenuLabel, out _).onClick.AddListener(_model.PressBackToMenu);
+        }
+
+        // Every message and prompt, one box, top of the screen. Priority is unchanged: the model decides
+        // what is visible; this only stacks it.
+        private void BuildNotice(RectTransform panel)
+        {
+            _result = NewText(panel, "Result", TextKind.Body, _semiBold, TextAlignmentOptions.Center);
+            RectTransform messageRow = NewRow(panel, "MessageRow");
+            _messageRow = messageRow.gameObject;
+            _message = NewText(messageRow, "Message", TextKind.Body, _regular, TextAlignmentOptions.Left);
+            _message.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            Button gotIt = NewButton(messageRow, "Got It", HudModel.HintDismissLabel, out _);
+            gotIt.onClick.AddListener(_model.DismissHint);
+            SmallButton(gotIt);
+            _hintDismiss = gotIt.gameObject;
+
+            // Below the message, never in place of it.
+            _reminder = NewText(panel, "Reminder", TextKind.Body, _regular, TextAlignmentOptions.Left);
+            _reminder.color = Gold;
+
+            RectTransform startHolder = NewColumn(panel, "StartRow");
+            _startRow = startHolder.gameObject;
+            RectTransform startWho = NewRow(startHolder, "StartWho");
+            _startShape = NewShape(startWho, circle: true, HomeColour);
+            _startPrompt = NewText(startWho, "StartPrompt", TextKind.Body, _regular, TextAlignmentOptions.Left);
+            NewButton(startHolder, "Start Turn", HudModel.StartLabel, out _).onClick.AddListener(_model.PressStart);
 
             RectTransform confirmHolder = NewColumn(panel, "ConfirmRow");
             _confirmRow = confirmHolder.gameObject;
-            _prompt = NewText(confirmHolder, "Prompt", Body, _semiBold, TextAlignmentOptions.Center);
-            RectTransform buttons = NewRow(confirmHolder, "Buttons", ButtonHeight);
+            _prompt = NewText(confirmHolder, "Prompt", TextKind.Body, _regular, TextAlignmentOptions.Left);
+            RectTransform buttons = NewRow(confirmHolder, "Buttons");
             NewButton(buttons, "Confirm", HudModel.ConfirmLabel, out _).onClick.AddListener(_model.Confirm);
             NewButton(buttons, "Cancel", HudModel.CancelLabel, out _).onClick.AddListener(_model.Cancel);
         }
@@ -221,6 +249,12 @@ namespace KickOff.UI
             _prompt.text = _model.ConfirmPrompt;
             _finish.interactable = _model.FinishEnabled;
             _finishLabel.text = HudModel.FinishLabel;
+
+            // The box shows only while something in it does, and never covers the pitch for nothing.
+            _actions.gameObject.SetActive(_finishRow.activeSelf || _backRow.activeSelf);
+            _notice.gameObject.SetActive(
+                _result.gameObject.activeSelf || _messageRow.activeSelf || _reminder.gameObject.activeSelf
+                || _startRow.activeSelf || _confirmRow.activeSelf);
         }
 
         private void SetShape(Image shape, bool home)
@@ -231,14 +265,17 @@ namespace KickOff.UI
             shape.color = home ? HomeColour : AwayColour;
         }
 
-        // A shorter, fixed-width button for beside text: 96 reference units is 32 px at 360 px wide.
-        private static void SmallButton(Button button, float width)
+        // A fixed-width button for beside text. Same height as any button, so it is still 44 px at 360 wide.
+        private void SmallButton(Button button)
         {
             var element = button.GetComponent<LayoutElement>();
-            element.minHeight = 96f;
-            element.preferredWidth = width;
-            element.minWidth = width;
             element.flexibleWidth = 0f;
+            _metrics.Add((w, h) =>
+            {
+                float width = Mathf.Max(140f, 2.5f * HudLayout.ButtonHeight(w, h));
+                element.preferredWidth = width;
+                element.minWidth = width;
+            });
         }
 
         private static void SetOrHide(TMP_Text text, string value)
@@ -247,21 +284,50 @@ namespace KickOff.UI
             text.gameObject.SetActive(value.Length > 0);
         }
 
-        private void ApplyLayout(bool landscape)
+        private void ApplyLayout()
         {
-            if (landscape)
+            float w = Screen.width;
+            float h = Screen.height;
+            float inset = HudLayout.TopInset(w, h, Screen.safeArea.yMax);
+            if (_landscape)
             {
-                float width = HudLayout.SideWidth(Screen.width, Screen.height);
+                float width = HudLayout.SideWidth(w, h);
                 SetPanel(_info, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), width);
                 SetPanel(_actions, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), width);
             }
             else
             {
                 SetPanel(_info, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), 0f);
+                _info.anchoredPosition = new Vector2(0f, -inset);
                 SetPanel(_actions, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), 0f);
             }
+
+            _infoHeight = -1f;
+            PlaceNotice();
         }
 
+        // Landscape: top of the left strip, beside the pitch. Portrait: top centre, just under the score box.
+        private void PlaceNotice()
+        {
+            float w = Screen.width;
+            float h = Screen.height;
+            float margin = HudLayout.Padding(w, h);
+            float inset = HudLayout.TopInset(w, h, Screen.safeArea.yMax);
+            float width = HudLayout.NoticeWidth(w, h);
+            if (_landscape)
+            {
+                _notice.anchorMin = _notice.anchorMax = _notice.pivot = new Vector2(0f, 1f);
+                _notice.anchoredPosition = new Vector2(margin, -(inset + margin));
+            }
+            else
+            {
+                _notice.anchorMin = _notice.anchorMax = new Vector2(0.5f, 1f);
+                _notice.pivot = new Vector2(0.5f, 1f);
+                _notice.anchoredPosition = new Vector2(0f, -(inset + Mathf.Max(0f, _info.rect.height) + margin * 0.5f));
+            }
+
+            _notice.sizeDelta = new Vector2(width, 0f);
+        }
 
         private static void SetPanel(RectTransform panel, Vector2 min, Vector2 max, Vector2 pivot, float width)
         {
@@ -287,71 +353,74 @@ namespace KickOff.UI
         {
             var panel = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
             panel.SetParent(parent, false);
-            panel.GetComponent<Image>().color = Panel;
-            UiSkin.ApplyPanel(panel.GetComponent<Image>());
+            var image = panel.GetComponent<Image>();
+            image.color = Panel;
+            image.raycastTarget = true;
+            UiSkin.ApplyPanel(image);
+            if (image.sprite != null)
+                image.color = new Color(1f, 1f, 1f, 0.94f);
             var layout = panel.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(32, 32, 24, 24);
-            layout.spacing = 12f;
             layout.childAlignment = TextAnchor.UpperCenter;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
             panel.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            _metrics.Add((w, h) =>
+            {
+                float pad = HudLayout.Padding(w, h);
+                layout.padding = new RectOffset(Mathf.RoundToInt(pad), Mathf.RoundToInt(pad), Mathf.RoundToInt(pad * 0.75f), Mathf.RoundToInt(pad * 0.75f));
+                layout.spacing = pad * 0.5f;
+                UiSkin.SetCornerScale(image, HudLayout.CornerMultiplier(w, h, HudLayout.PanelCornerPixels));
+            });
             return panel;
         }
 
-        private static RectTransform NewRow(Transform parent, string name, float height)
+        private RectTransform NewRow(Transform parent, string name)
         {
             var row = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
             row.SetParent(parent, false);
             var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.spacing = 24f;
             layout.childAlignment = TextAnchor.MiddleCenter;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = false;
             layout.childForceExpandHeight = false;
-            row.gameObject.AddComponent<LayoutElement>().minHeight = height;
+            _metrics.Add((w, h) => layout.spacing = HudLayout.Padding(w, h));
             return row;
         }
 
-        private static RectTransform NewColumn(Transform parent, string name)
+        private RectTransform NewColumn(Transform parent, string name)
         {
             var column = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
             column.SetParent(parent, false);
             var layout = column.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = 12f;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
+            _metrics.Add((w, h) => layout.spacing = HudLayout.Padding(w, h) * 0.5f);
             return column;
         }
 
-        private TMP_Text NewText(
-            Transform parent, string name, int size, TMP_FontAsset font, TextAlignmentOptions align, float width = 0f)
+        private enum TextKind { Body, Score }
+
+        private TMP_Text NewText(Transform parent, string name, TextKind kind, TMP_FontAsset font, TextAlignmentOptions align)
         {
             var text = new GameObject(name, typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             text.transform.SetParent(parent, false);
             text.font = font;
-            text.fontSize = size;
             text.color = Paper;
             text.alignment = align;
             text.textWrappingMode = TextWrappingModes.Normal;
             text.raycastTarget = false;
-            if (width > 0f)
-            {
-                var element = text.gameObject.AddComponent<LayoutElement>();
-                element.preferredWidth = width;
-                element.flexibleWidth = 0f;
-            }
-
+            _metrics.Add((w, h) =>
+                text.fontSize = kind == TextKind.Score ? HudLayout.ScoreSize(w, h) : HudLayout.BodySize(w, h));
             return text;
         }
 
-        // A team shape is a small ink-edged icon, so a team is never told by colour alone.
-        private Image NewShape(Transform parent, bool circle, Color colour, float size)
+        // A team shape is a small icon, so a team is never told by colour alone.
+        private Image NewShape(Transform parent, bool circle, Color colour)
         {
             var holder = new GameObject("Shape", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
             holder.SetParent(parent, false);
@@ -360,8 +429,7 @@ namespace KickOff.UI
             edge.color = Paper;
             edge.raycastTarget = false;
             var element = holder.gameObject.AddComponent<LayoutElement>();
-            element.preferredWidth = size;
-            element.preferredHeight = size;
+            _metrics.Add((w, h) => element.preferredWidth = element.preferredHeight = HudLayout.BodySize(w, h) * 0.8f);
 
             var inner = new GameObject("Fill", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
             inner.SetParent(holder, false);
@@ -382,7 +450,6 @@ namespace KickOff.UI
             var image = go.GetComponent<Image>();
             image.color = Color.white;
             var element = go.AddComponent<LayoutElement>();
-            element.minHeight = ButtonHeight;
             element.flexibleWidth = 1f;
 
             var button = go.GetComponent<Button>();
@@ -397,13 +464,19 @@ namespace KickOff.UI
             button.colors = colours;
             UiSkin.ApplyButton(button, image);
 
-            labelText = NewText(go.transform, "Label", Body, _semiBold, TextAlignmentOptions.Center);
+            labelText = NewText(go.transform, "Label", TextKind.Body, _semiBold, TextAlignmentOptions.Center);
             labelText.color = Ink;
             labelText.text = label;
+            labelText.textWrappingMode = TextWrappingModes.NoWrap;
             var rect = labelText.rectTransform;
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
             rect.offsetMin = rect.offsetMax = Vector2.zero;
+            _metrics.Add((w, h) =>
+            {
+                element.minHeight = HudLayout.ButtonHeight(w, h);
+                UiSkin.SetCornerScale(image, HudLayout.CornerMultiplier(w, h, HudLayout.ButtonCornerPixels));
+            });
             return button;
         }
 
@@ -421,7 +494,7 @@ namespace KickOff.UI
         {
             const int size = 64;
             const float half = size / 2f;
-            const float corner = 12f;
+            const float corner = 8f;
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
                 filterMode = FilterMode.Bilinear,
