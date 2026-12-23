@@ -154,6 +154,9 @@ namespace KickOff.UI
 
         private void Render()
         {
+            // Play local leaves its button selected, so Space or Enter would press it again on return.
+            if (UnityEngine.EventSystems.EventSystem.current != null)
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
             _menu.SetActive(_model.MenuVisible);
             _howTo.SetActive(_model.HowToPlayVisible);
             // Opaque cover only while a menu screen is up; in a match the canvas draws nothing.

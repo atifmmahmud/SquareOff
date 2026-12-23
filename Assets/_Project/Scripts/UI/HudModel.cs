@@ -75,8 +75,10 @@ namespace KickOff.UI
         /// <param name="lastTurnover">The surrounded-carrier turnover that ended the last turn, if any.</param>
         /// <param name="canFinishTurn">Whether the controller will accept Finish Turn.</param>
         /// <param name="awaitingStart">Whether the controller is waiting for Start turn after a goal.</param>
+        /// <param name="notice">A short, passing reason for a refused press. Shown only when there is no goal or turnover message.</param>
         public void Refresh(
-            MatchState state, Team? goalScorer, Turnover? lastTurnover, bool canFinishTurn, bool awaitingStart = false)
+            MatchState state, Team? goalScorer, Turnover? lastTurnover, bool canFinishTurn, bool awaitingStart = false,
+            string notice = null)
         {
             if (state == null)
                 throw new ArgumentNullException(nameof(state));
@@ -91,6 +93,8 @@ namespace KickOff.UI
                 : $"{TeamName(state.TeamToPlay)} to {(state.IsKickoffTurn ? "kick off" : "play")}";
             ResultText = ResultLabel(state);
             MessageText = Message(state, goalScorer, lastTurnover);
+            if (MessageText.Length == 0 && !state.IsMatchOver && !string.IsNullOrEmpty(notice))
+                MessageText = notice;
             StartVisible = awaitingStart && !state.IsMatchOver;
             FinishEnabled = canFinishTurn && !state.IsMatchOver && !StartVisible;
 

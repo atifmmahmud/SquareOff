@@ -14,10 +14,15 @@ namespace KickOff.View
     {
         private const int PitchOrder = 0;
         private const int LineOrder = 10;
+        private const int HoverOrder = 15;
         private const int DestinationOrder = 20;
         private const int PieceOrder = 30;
         private const int SelectionOrder = 40;
+        private const int BadgeOrder = 45;
+        private const int BadgeMarkOrder = 46;
         private const int BallOrder = 50;
+        private const int HoverMarkOrder = 55;
+        private const int CueOrder = 58;
         private const int AimOutlineOrder = 60;
         private const int AimOrder = 61;
         private const int AimIllegalOrder = 62;
@@ -48,6 +53,12 @@ namespace KickOff.View
         private const float AimOutline = 0.03f;
         private const float AimIllegalScale = 0.7f;
 
+        // The corner badges, in units from the piece's centre. Both sit inside the token's corners, clear of the carried ball.
+        private const float BadgeSize = 0.3f;
+        private const float BadgeInset = 0.3f;
+        private const float HoverMarkScale = 0.9f;
+        private const float DestinationHoverScale = 1.3f;
+
         private static readonly Color Ink = new Color32(0x1c, 0x1c, 0x1c, 0xff);
         private static readonly Color Paper = new Color32(0xfa, 0xfa, 0xf8, 0xff);
 
@@ -55,6 +66,9 @@ namespace KickOff.View
         private static readonly Color Chalk = new Color32(0xfa, 0xfa, 0xf8, 46);
 
         private static readonly Color Invalid = new Color32(0xf8, 0x71, 0x71, 0xff);
+
+        // Paper at 30%, over the cell under a desktop pointer.
+        private static readonly Color HoverChalk = new Color32(0xfa, 0xfa, 0xf8, 77);
 
         // Multiplied into a piece that has used its move.
         private static readonly Color MovedTint = new Color(0.5f, 0.5f, 0.5f, 1f);
@@ -77,6 +91,16 @@ namespace KickOff.View
         private SpriteRenderer _powerLabelBack;
         private TextMeshPro _powerLabel;
         private readonly List<SpriteRenderer> _powerTicks = new List<SpriteRenderer>();
+        private string _powerLabelText;
+        private SpriteRenderer _hoverFill;
+        private SpriteRenderer _hoverMark;
+        private HoverKind _hoverKind;
+        private SpriteRenderer _cue;
+        private int _cuePiece = -1;
+        private float _cueShake;
+        private GameObject[] _doneBadges;
+        private GameObject _carrierBadge;
+        private int _carrierIndex = -1;
 
         /// <summary>
         /// Puts everything where the state says it is, at once, and ends any animation. Call again
@@ -89,6 +113,7 @@ namespace KickOff.View
 
             Animation.Settle();
             Apply(state);
+            ClearCue();
             Render();
         }
 
@@ -111,6 +136,8 @@ namespace KickOff.View
 
             Animation.Settle();
             Apply(state);
+            // A change of state ends any cue for the old one.
+            ClearCue();
             if (hadLayout && !Animation.ReducedMotion)
             {
                 var points = new List<AnimPoint>();
@@ -136,9 +163,7 @@ namespace KickOff.View
                 points.Add(ToPoint(_layoutBall));
                 float seconds = BoardAnimation.BallDuration(BoardAnimation.PathLength(points));
                 // A ball that rides with a moving carrier keeps the carrier's pace.
-                int carrier = state.BallCarrier == null
-                    ? -1
-                    : (int)state.BallCarrier.Team * MatchState.PiecesPerTeam + state.BallCarrier.Slot;
+                int carrier = state.BallCarrier == null ? -1 : IndexOf(state.BallCarrier);
                 if (ballPath == null && carrier >= 0 && Animation.IsAnimatingTarget(carrier))
                     seconds = pieceSeconds[carrier];
                 Animation.Start(BallTarget, points, seconds);
@@ -162,7 +187,10 @@ namespace KickOff.View
         {
             Animation.Settle();
             if (_pieces != null)
+            {
+                ClearCue();
                 Render();
+            }
         }
 
         /// <summary>True while anything is sliding.</summary>
@@ -182,6 +210,10 @@ namespace KickOff.View
 
         private BoardAnimation Animation => _animation ??= new BoardAnimation(BallTarget + 1);
 
+        /// <summary>The index the view uses for a piece: its team's block of five, then its slot.</summary>
+        public static int IndexOf(Piece piece) =>
+            piece == null ? -1 : (int)piece.Team * MatchState.PiecesPerTeam + piece.Slot;
+
         private static int BallTarget => MatchState.PieceCount;
 
         private static AnimPoint ToPoint(Vector2 v) => new AnimPoint(v.x, v.y);
@@ -192,15 +224,23 @@ namespace KickOff.View
             if (_pieces == null)
                 Create();
 
+            PieceMark[] marks = PieceMarks.Compute(state);
+            _carrierIndex = -1;
             for (int i = 0; i < MatchState.PieceCount; i++)
             {
                 Piece piece = state.Pieces[i];
                 SpriteRenderer view = _pieces[i];
                 view.name = $"{piece.Team} {piece.Slot}";
                 view.sprite = LoadSprite(PieceSpriteName(piece));
-                view.color = piece.HasMoved ? MovedTint : Color.white;
+                // Dimmed and given a check badge: the badge is the cue that does not rely on grey.
+                view.color = marks[i].Done ? MovedTint : Color.white;
+                _doneBadges[i].SetActive(marks[i].Done);
+                if (marks[i].CarriesBall)
+                    _carrierIndex = i;
                 _layoutPieces[i] = BoardLayout.CellToWorld(piece.Cell);
             }
+
+            _carrierBadge.SetActive(_carrierIndex >= 0);
 
             _layoutBall = BoardLayout.BallPosition(state);
         }
@@ -209,9 +249,89 @@ namespace KickOff.View
         private void Render()
         {
             for (int i = 0; i < MatchState.PieceCount; i++)
-                _pieces[i].transform.localPosition = Position(i, _layoutPieces[i]);
+            {
+                Vector2 at = Position(i, _layoutPieces[i]);
+                // The badges ride on the piece. The cue shake moves the piece and its badges together.
+                if (i == _cuePiece)
+                    at.x += _cueShake;
+                _pieces[i].transform.localPosition = at;
+                _doneBadges[i].transform.localPosition = at + new Vector2(-BadgeInset, -BadgeInset);
+                if (i == _carrierIndex)
+                    _carrierBadge.transform.localPosition = at + new Vector2(-BadgeInset, BadgeInset);
+            }
 
             _ball.transform.localPosition = Position(BallTarget, _layoutBall);
+        }
+
+        /// <summary>
+        /// Draws the hover under a desktop pointer: a light fill on the cell, plus a mark by what a press
+        /// would do (faded corner brackets for a piece to pick up, a larger dot for a destination).
+        /// Shapes, not only brightness. Pass <see cref="HoverKind.None"/> for none.
+        /// </summary>
+        public void ShowHover(Cell? cell, HoverKind kind)
+        {
+            if (_pieces == null)
+                throw new InvalidOperationException("Show a state before a hover.");
+
+            bool shown = cell.HasValue && kind != HoverKind.None;
+            _hoverFill.gameObject.SetActive(shown);
+            bool marked = shown && (kind == HoverKind.Piece || kind == HoverKind.Destination);
+            _hoverMark.gameObject.SetActive(marked);
+            if (!shown)
+            {
+                _hoverKind = HoverKind.None;
+                return;
+            }
+
+            Vector2 at = BoardLayout.CellToWorld(cell.Value);
+            _hoverFill.transform.localPosition = at;
+            _hoverMark.transform.localPosition = at;
+            if (marked && kind != _hoverKind)
+            {
+                bool piece = kind == HoverKind.Piece;
+                _hoverMark.sprite = LoadSprite(piece ? "spr_highlight_selected" : "spr_highlight_valid");
+                _hoverMark.color = piece ? new Color(1f, 1f, 1f, 0.6f) : Color.white;
+                float scale = piece ? HoverMarkScale : DestinationHoverScale;
+                _hoverMark.transform.localScale = new Vector3(scale, scale, 1f);
+            }
+
+            _hoverKind = kind;
+        }
+
+        /// <summary>
+        /// Draws the cue for a press that did nothing: the invalid cross on the cell, faded by
+        /// <paramref name="alpha"/>, and a sideways shake of one piece. Cosmetic. Any state change ends it.
+        /// </summary>
+        /// <param name="cell">Null for no cue.</param>
+        /// <param name="pieceIndex">The piece to shake (see <see cref="IndexOf"/>), or -1 for none.</param>
+        /// <param name="shake">Sideways offset in cells.</param>
+        /// <param name="alpha">0 to 1.</param>
+        public void ShowCue(Cell? cell, int pieceIndex, float shake, float alpha)
+        {
+            if (_pieces == null)
+                throw new InvalidOperationException("Show a state before a cue.");
+
+            _cue.gameObject.SetActive(cell.HasValue && alpha > 0f);
+            if (cell.HasValue)
+            {
+                _cue.transform.localPosition = BoardLayout.CellToWorld(cell.Value);
+                _cue.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
+            }
+
+            int shaken = cell.HasValue ? pieceIndex : -1;
+            if (shaken != _cuePiece || !Mathf.Approximately(shake, _cueShake))
+            {
+                _cuePiece = shaken;
+                _cueShake = shaken >= 0 ? shake : 0f;
+                Render();
+            }
+        }
+
+        private void ClearCue()
+        {
+            _cue.gameObject.SetActive(false);
+            _cuePiece = -1;
+            _cueShake = 0f;
         }
 
         private Vector2 Position(int target, Vector2 rest) =>
@@ -294,8 +414,14 @@ namespace KickOff.View
             bool above = carrier.Value.Row == 1 || (aimsDown && carrier.Value.Row < Cell.Rows);
             float side = above ? 1f : -1f;
 
-            _powerLabel.text = bar.Label;
-            _powerLabel.ForceMeshUpdate();
+            // The label changes only when the bar crosses a cell, so the text is rebuilt then, not every frame.
+            if (bar.Label != _powerLabelText)
+            {
+                _powerLabelText = bar.Label;
+                _powerLabel.text = bar.Label;
+                _powerLabel.ForceMeshUpdate();
+            }
+
             float labelWidth = _powerLabel.preferredWidth + 2f * PowerLabelPad;
             float halfWidth = Mathf.Max(width, labelWidth) / 2f;
             float limit = Mathf.Max(0f, BoardLayout.Width / 2f - halfWidth - PowerEdge);
@@ -393,12 +519,66 @@ namespace KickOff.View
             for (int i = 0; i < _pieces.Length; i++)
                 _pieces[i] = CreateSprite("Piece", null, PieceOrder, Vector2.zero);
 
+            CreateBadges();
             _ball = CreateSprite("Ball", LoadSprite("spr_ball"), BallOrder, Vector2.zero);
             _selection = CreateSprite(
                 "Selection", LoadSprite("spr_highlight_selected"), SelectionOrder, Vector2.zero);
             _selection.gameObject.SetActive(false);
             CreateAim();
             CreatePower();
+            CreateHoverAndCue();
+        }
+
+        private void CreateHoverAndCue()
+        {
+            _hoverFill = CreateSprite("Hover", LoadSprite("spr_square"), HoverOrder, Vector2.zero);
+            _hoverFill.color = HoverChalk;
+            _hoverFill.gameObject.SetActive(false);
+            _hoverMark = CreateSprite("Hover mark", LoadSprite("spr_highlight_valid"), HoverMarkOrder, Vector2.zero);
+            _hoverMark.gameObject.SetActive(false);
+            _cue = CreateSprite("Cue", LoadSprite("spr_highlight_invalid"), CueOrder, Vector2.zero);
+            _cue.gameObject.SetActive(false);
+        }
+
+        // Two corner badges, drawn from plain squares so they need no art. Done: an ink diamond with a
+        // paper check. Ball carrier: a paper diamond with an ink edge and dot. Neither is the goalkeeper's ring.
+        private void CreateBadges()
+        {
+            Sprite square = LoadSprite("spr_square");
+            _doneBadges = new GameObject[MatchState.PieceCount];
+            for (int i = 0; i < _doneBadges.Length; i++)
+            {
+                Transform badge = NewBadge("Done");
+                _doneBadges[i] = badge.gameObject;
+                AddBadgePart(badge, square, BadgeOrder, Vector2.zero, new Vector2(BadgeSize, BadgeSize), 45f, Ink);
+                AddBadgePart(badge, square, BadgeMarkOrder, new Vector2(-0.045f, -0.015f), new Vector2(0.10f, 0.035f), -45f, Paper);
+                AddBadgePart(badge, square, BadgeMarkOrder, new Vector2(0.05f, 0.01f), new Vector2(0.17f, 0.035f), 45f, Paper);
+                badge.gameObject.SetActive(false);
+            }
+
+            Transform carrier = NewBadge("Ball carrier");
+            _carrierBadge = carrier.gameObject;
+            AddBadgePart(carrier, square, BadgeOrder, Vector2.zero, new Vector2(BadgeSize, BadgeSize), 45f, Ink);
+            AddBadgePart(carrier, square, BadgeMarkOrder, Vector2.zero, new Vector2(BadgeSize - 0.07f, BadgeSize - 0.07f), 45f, Paper);
+            AddBadgePart(carrier, square, BadgeMarkOrder + 1, Vector2.zero, new Vector2(0.09f, 0.09f), 45f, Ink);
+            carrier.gameObject.SetActive(false);
+        }
+
+        private Transform NewBadge(string badgeName)
+        {
+            var badge = new GameObject(badgeName).transform;
+            badge.SetParent(transform, false);
+            return badge;
+        }
+
+        private void AddBadgePart(
+            Transform badge, Sprite square, int order, Vector2 centre, Vector2 size, float angle, Color colour)
+        {
+            SpriteRenderer part = CreateSprite("Part", square, order, centre);
+            part.transform.SetParent(badge, false);
+            part.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
+            part.transform.localScale = new Vector3(size.x, size.y, 1f);
+            part.color = colour;
         }
 
         // A paper arrow with an ink edge, pointing up until ShowAim turns it.
