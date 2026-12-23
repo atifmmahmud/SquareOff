@@ -334,6 +334,7 @@ When a half's 20th turn finishes, play stops where it is: after turn 20 everythi
 A goal is scored only by a kick that enters a goal cell (6.3), and it ends the turn immediately.
 
 - Remaining moves are forfeited, Finish Turn is applied automatically, and the next turn is a kickoff (8).
+- After a goal the next turn waits for a Start turn button, pressed by the team that kicks off, so the players can see the goal and the new kickoff before play continues. Until it is pressed, no piece can be selected and Finish Turn is unavailable. Start turn changes no match state, so it is not part of a `TurnBatch`.
 - Carrying the ball never scores: outfield pieces cannot enter goal cells, and a keeper moving in its own goal cells with the ball concedes nothing.
 - A ball entering a goal cell from any side counts, including along the goal line from a corner.
 - Own goals count for the other team. Turns still alternate within the half, so the team that benefited kicks off (after turn 20, Away kicks off regardless).

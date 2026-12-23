@@ -19,9 +19,12 @@ namespace KickOff.App
         // Null unless aiming.
         private AimSpin _aim;
 
-        // Set by a goal. A goal ends the turn at once, so the next turn is already in place and
-        // a Finish Turn click meant for the old turn must not end it (RULES.md 9.3).
+        // The team credited with the last goal, until Start turn. Only for the HUD message.
         private Team? _goalScorer;
+
+        // Set by a goal. The next (kickoff) turn is already in place but waits for Start turn
+        // (RULES.md 9.3). Not match state: it is never sent over the network.
+        private bool _awaitingStart;
 
         // Null unless the press that locked the aim is held.
         private PowerCharge _charge;
@@ -47,14 +50,17 @@ namespace KickOff.App
         /// <summary>The surrounded carrier turnover that ended the last turn, or null (RULES.md 7.3).</summary>
         public Turnover? LastTurnover => _match.LastTurnover;
 
-        /// <summary>The team credited with the goal that ended the last turn, until the next press.</summary>
+        /// <summary>The team credited with the goal that ended the last turn, until Start turn.</summary>
         public Team? GoalScorer => _goalScorer;
 
         /// <summary>
-        /// False when the match is over, and right after a goal until the next press, so the
-        /// Finish Turn that follows a goal cannot end the new kickoff turn by accident.
+        /// True after a goal until <see cref="StartTurn"/> (RULES.md 9.3). Never true once the
+        /// match is over. While true, presses, selection and Finish Turn are ignored.
         /// </summary>
-        public bool CanFinishTurn => !_match.State.IsMatchOver && !_goalScorer.HasValue;
+        public bool AwaitingStart => _awaitingStart && !_match.State.IsMatchOver;
+
+        /// <summary>False when the match is over, and while waiting for Start turn.</summary>
+        public bool CanFinishTurn => !_match.State.IsMatchOver && !AwaitingStart;
 
         /// <summary>Where the aim marker points, or null if not aiming.</summary>
         public byte? AimDirection => _aim?.Direction;
@@ -63,8 +69,8 @@ namespace KickOff.App
         /// <param name="cell">The pressed cell, or null for a press off the pitch.</param>
         public void Press(Cell? cell)
         {
-            // The first press after a goal is the first action of the new turn.
-            _goalScorer = null;
+            if (AwaitingStart)
+                return;
 
             if (_aim != null)
             {
@@ -110,6 +116,7 @@ namespace KickOff.App
             {
                 KickResult result = _match.Kick(kick);
                 _goalScorer = result.GoalFor;
+                _awaitingStart = result.GoalFor.HasValue;
                 _selection.Clear();
                 _aim = null;
                 _view.Show(_match.State);
@@ -150,6 +157,20 @@ namespace KickOff.App
             _charge?.Advance(microseconds);
             ShowAim();
             ShowPower();
+        }
+
+        /// <summary>
+        /// The kicking-off team's Start turn button (RULES.md 9.3). Lets the turn after a goal
+        /// begin. Changes no match state. Does nothing unless <see cref="AwaitingStart"/>.
+        /// </summary>
+        public void StartTurn()
+        {
+            if (!AwaitingStart)
+                return;
+
+            _awaitingStart = false;
+            _goalScorer = null;
+            Changed?.Invoke();
         }
 
         /// <summary>

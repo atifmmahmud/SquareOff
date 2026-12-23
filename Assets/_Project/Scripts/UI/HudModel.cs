@@ -13,6 +13,7 @@ namespace KickOff.UI
         public const string FinishLabel = "Finish Turn";
         public const string ConfirmLabel = "Finish";
         public const string CancelLabel = "Keep playing";
+        public const string StartLabel = "Start turn";
 
         private int _turn;
 
@@ -49,7 +50,16 @@ namespace KickOff.UI
 
         public string ConfirmPrompt => $"Finish {TeamName(TeamToPlay)}'s turn? Moves are final.";
 
+        /// <summary>True after a goal until Start turn is pressed (RULES.md 9.3). Shown in place of Finish Turn.</summary>
+        public bool StartVisible { get; private set; }
+
+        /// <summary>"Away: start the kickoff turn", or empty when Start turn is not showing.</summary>
+        public string StartPrompt => StartVisible ? $"{TeamName(TeamToPlay)}: start the kickoff turn" : string.Empty;
+
         public event Action FinishConfirmed;
+
+        /// <summary>Raised when Start turn is pressed. It changes no match state.</summary>
+        public event Action StartRequested;
 
         /// <summary>Raised when anything the HUD shows changed.</summary>
         public event Action Changed;
@@ -57,7 +67,9 @@ namespace KickOff.UI
         /// <param name="goalScorer">The team credited with the goal that ended the last turn, if no action has followed.</param>
         /// <param name="lastTurnover">The surrounded-carrier turnover that ended the last turn, if any.</param>
         /// <param name="canFinishTurn">Whether the controller will accept Finish Turn.</param>
-        public void Refresh(MatchState state, Team? goalScorer, Turnover? lastTurnover, bool canFinishTurn)
+        /// <param name="awaitingStart">Whether the controller is waiting for Start turn after a goal.</param>
+        public void Refresh(
+            MatchState state, Team? goalScorer, Turnover? lastTurnover, bool canFinishTurn, bool awaitingStart = false)
         {
             if (state == null)
                 throw new ArgumentNullException(nameof(state));
@@ -72,7 +84,8 @@ namespace KickOff.UI
                 : $"{TeamName(state.TeamToPlay)} to {(state.IsKickoffTurn ? "kick off" : "play")}";
             ResultText = ResultLabel(state);
             MessageText = Message(state, goalScorer, lastTurnover);
-            FinishEnabled = canFinishTurn && !state.IsMatchOver;
+            StartVisible = awaitingStart && !state.IsMatchOver;
+            FinishEnabled = canFinishTurn && !state.IsMatchOver && !StartVisible;
 
             // A new turn, or a turn that cannot be finished, drops a question left open.
             if (state.TurnNumber != _turn || !FinishEnabled)
@@ -80,6 +93,13 @@ namespace KickOff.UI
             _turn = state.TurnNumber;
 
             Changed?.Invoke();
+        }
+
+        /// <summary>The Start turn button. Does nothing unless it is showing.</summary>
+        public void PressStart()
+        {
+            if (StartVisible)
+                StartRequested?.Invoke();
         }
 
         /// <summary>The Finish Turn button. Asks first when <see cref="ConfirmBeforeFinish"/> is on.</summary>
@@ -156,7 +176,7 @@ namespace KickOff.UI
                 string goal = $"Goal for {TeamName(goalScorer.Value)}!";
                 if (state.IsMatchOver)
                     return goal;
-                return $"{goal} {TeamName(state.TeamToPlay)} kicks off. Tap the pitch to begin the turn.";
+                return $"{goal} {TeamName(state.TeamToPlay)} kicks off.";
             }
 
             if (turnover.HasValue && !state.IsMatchOver)

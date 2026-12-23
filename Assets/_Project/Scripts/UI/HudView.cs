@@ -47,6 +47,9 @@ namespace KickOff.UI
         private TMP_Text _result;
         private GameObject _finishRow;
         private GameObject _confirmRow;
+        private GameObject _startRow;
+        private Image _startShape;
+        private TMP_Text _startPrompt;
         private Button _finish;
         private TMP_Text _finishLabel;
         private TMP_Text _prompt;
@@ -153,6 +156,13 @@ namespace KickOff.UI
             _result = NewText(panel, "Result", Big, _semiBold, TextAlignmentOptions.Center);
             _message = NewText(panel, "Message", Body, _regular, TextAlignmentOptions.Center);
 
+            RectTransform startHolder = NewColumn(panel, "StartRow");
+            _startRow = startHolder.gameObject;
+            RectTransform startWho = NewRow(startHolder, "StartWho", 72f);
+            _startShape = NewShape(startWho, circle: true, HomeColour, 48f);
+            _startPrompt = NewText(startWho, "StartPrompt", Body, _semiBold, TextAlignmentOptions.Left, 420f);
+            NewButton(startHolder, "Start Turn", HudModel.StartLabel, out _).onClick.AddListener(_model.PressStart);
+
             RectTransform finishHolder = NewRow(panel, "FinishRow", ButtonHeight);
             _finishRow = finishHolder.gameObject;
             _finish = NewButton(finishHolder, "Finish Turn", HudModel.FinishLabel, out _finishLabel);
@@ -178,8 +188,11 @@ namespace KickOff.UI
             SetOrHide(_result, _model.ResultText);
             SetOrHide(_message, _model.MessageText);
 
-            _confirmRow.SetActive(_model.IsConfirming);
-            _finishRow.SetActive(!_model.IsConfirming);
+            _startRow.SetActive(_model.StartVisible);
+            _startPrompt.text = _model.StartPrompt;
+            SetShape(_startShape, _model.TeamToPlay == Team.Home);
+            _confirmRow.SetActive(_model.IsConfirming && !_model.StartVisible);
+            _finishRow.SetActive(!_model.IsConfirming && !_model.StartVisible);
             _prompt.text = _model.ConfirmPrompt;
             _finish.interactable = _model.FinishEnabled;
             _finishLabel.text = HudModel.FinishLabel;
