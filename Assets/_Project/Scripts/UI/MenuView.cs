@@ -1,0 +1,252 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace KickOff.UI
+{
+    /// <summary>
+    /// Draws a <see cref="MenuModel"/> with uGUI, built from code. A full-screen ink panel over
+    /// everything, so nothing under it can be pressed. Content is a centred column at most 900
+    /// reference units wide, so it holds from 360 px portrait to 1920 x 1080.
+    /// </summary>
+    public sealed class MenuView : MonoBehaviour
+    {
+        // docs/art/STYLE.md palette.
+        private static readonly Color Ink = new Color32(0x1c, 0x1c, 0x1c, 0xff);
+        private static readonly Color Paper = new Color32(0xfa, 0xfa, 0xf8, 0xff);
+        private static readonly Color Gold = new Color32(0xf5, 0x9e, 0x0b, 0xff);
+        private static readonly Color Muted = new Color32(0xc9, 0xc9, 0xc4, 0xff);
+        private static readonly Color Disabled = new Color32(0x6b, 0x6b, 0x66, 0xff);
+
+        // Reference units (1920 x 1080); 48 reads as 16 px at 360 px width.
+        private const int Body = 48;
+        private const int TitleSize = 144;
+        private const float ButtonHeight = 120f;
+        private const float ColumnWidth = 900f;
+
+        private MenuModel _model;
+        private TMP_FontAsset _regular;
+        private TMP_FontAsset _semiBold;
+        private GameObject _menu;
+        private GameObject _howTo;
+        private ScrollRect _scroll;
+        private readonly System.Collections.Generic.List<RectTransform> _columns = new System.Collections.Generic.List<RectTransform>();
+
+        public static MenuView Create(MenuModel model)
+        {
+            var view = new GameObject("Menu").AddComponent<MenuView>();
+            view.Build(model);
+            return view;
+        }
+
+        // Keeps each column inside the screen at narrow widths (48 reference units of margin a side).
+        private void Update()
+        {
+            foreach (RectTransform column in _columns)
+            {
+                var parent = column.parent as RectTransform;
+                float width = parent != null ? Mathf.Min(ColumnWidth, parent.rect.width - 96f) : ColumnWidth;
+                if (width > 0f && !Mathf.Approximately(column.sizeDelta.x, width))
+                    column.sizeDelta = new Vector2(width, column.sizeDelta.y);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_model != null)
+                _model.Changed -= Render;
+        }
+
+        private void Build(MenuModel model)
+        {
+            _model = model;
+            _regular = Resources.Load<TMP_FontAsset>("Fonts/IBMPlexSans-Regular SDF");
+            _semiBold = Resources.Load<TMP_FontAsset>("Fonts/IBMPlexSans-SemiBold SDF");
+            HudView.EnsureEventSystem();
+
+            var canvasObject = new GameObject("Canvas");
+            canvasObject.transform.SetParent(transform, false);
+            var canvas = canvasObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 20;
+            var scaler = canvasObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
+            canvasObject.AddComponent<GraphicRaycaster>();
+
+            _menu = NewScreen(canvasObject.transform, "MenuScreen");
+            BuildMenu(NewColumn(_menu.transform, 24f));
+            _howTo = NewScreen(canvasObject.transform, "HowToPlayScreen");
+            BuildHowTo(_howTo.GetComponent<RectTransform>());
+
+            _model.Changed += Render;
+            Render();
+        }
+
+        private void BuildMenu(RectTransform column)
+        {
+            TMP_Text title = NewText(column, "Title", TitleSize, _semiBold, TextAlignmentOptions.Center, Gold);
+            title.text = MenuModel.Title;
+            TMP_Text tagline = NewText(column, "Tagline", Body, _regular, TextAlignmentOptions.Center, Muted);
+            tagline.text = MenuModel.Tagline;
+            NewSpacer(column, 48f);
+
+            NewButton(column, "Play local", MenuModel.PlayLocalLabel, _model.PlayLocalEnabled)
+                .onClick.AddListener(_model.PressPlayLocal);
+            NewButton(column, "Play online", MenuModel.PlayOnlineLabel, _model.PlayOnlineEnabled)
+                .onClick.AddListener(_model.PressPlayOnline);
+            TMP_Text note = NewText(column, "OnlineNote", Body, _regular, TextAlignmentOptions.Center, Muted);
+            note.text = MenuModel.PlayOnlineNote;
+            NewButton(column, "How to play", MenuModel.HowToPlayLabel, true)
+                .onClick.AddListener(_model.PressHowToPlay);
+        }
+
+        private void BuildHowTo(RectTransform screen)
+        {
+            RectTransform column = NewColumn(screen, 24f, fitHeight: false);
+            column.anchorMin = new Vector2(0.5f, 0f);
+            column.anchorMax = new Vector2(0.5f, 1f);
+            column.sizeDelta = new Vector2(ColumnWidth, -96f);
+            TMP_Text heading = NewText(column, "Heading", 72, _semiBold, TextAlignmentOptions.Center, Gold);
+            heading.text = MenuModel.HowToPlayTitle;
+
+            var scrollObject = new GameObject("Scroll", typeof(RectTransform), typeof(ScrollRect));
+            scrollObject.transform.SetParent(column, false);
+            scrollObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+            _scroll = scrollObject.GetComponent<ScrollRect>();
+
+            var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D), typeof(Image))
+                .GetComponent<RectTransform>();
+            viewport.SetParent(scrollObject.transform, false);
+            Stretch(viewport);
+            // Transparent but present, so a drag that starts on the gaps still scrolls.
+            viewport.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
+
+            var content = new GameObject("Content", typeof(RectTransform), typeof(ContentSizeFitter))
+                .GetComponent<RectTransform>();
+            content.SetParent(viewport, false);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.offsetMin = content.offsetMax = Vector2.zero;
+            content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var layout = content.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            layout.padding = new RectOffset(8, 8, 8, 8);
+
+            TMP_Text body = NewText(content, "Body", Body, _regular, TextAlignmentOptions.TopLeft, Paper);
+            body.text = MenuModel.HowToPlayBody;
+
+            _scroll.viewport = viewport;
+            _scroll.content = content;
+            _scroll.horizontal = false;
+            _scroll.vertical = true;
+            _scroll.movementType = ScrollRect.MovementType.Clamped;
+            _scroll.scrollSensitivity = 60f;
+
+            NewButton(column, "Back", MenuModel.BackLabel, true).onClick.AddListener(_model.PressBack);
+        }
+
+        private void Render()
+        {
+            _menu.SetActive(_model.MenuVisible);
+            _howTo.SetActive(_model.HowToPlayVisible);
+            // Opaque cover only while a menu screen is up; in a match the canvas draws nothing.
+            if (_model.HowToPlayVisible && _scroll != null)
+                _scroll.verticalNormalizedPosition = 1f;
+        }
+
+        private static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
+        private static GameObject NewScreen(Transform parent, string name)
+        {
+            var screen = new GameObject(name, typeof(RectTransform), typeof(Image));
+            screen.transform.SetParent(parent, false);
+            Stretch(screen.GetComponent<RectTransform>());
+            screen.GetComponent<Image>().color = Ink;
+            return screen;
+        }
+
+        // A centred column, at most ColumnWidth wide, with 48 units of margin at narrow widths.
+        private RectTransform NewColumn(Transform parent, float spacing, bool fitHeight = true)
+        {
+            var column = new GameObject("Column", typeof(RectTransform)).GetComponent<RectTransform>();
+            column.SetParent(parent, false);
+            column.anchorMin = column.anchorMax = column.pivot = new Vector2(0.5f, 0.5f);
+            column.sizeDelta = new Vector2(ColumnWidth, 0f);
+            var layout = column.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = spacing;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            if (fitHeight)
+                column.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            _columns.Add(column);
+            return column;
+        }
+
+        private static void NewSpacer(Transform parent, float height)
+        {
+            var spacer = new GameObject("Spacer", typeof(RectTransform), typeof(LayoutElement));
+            spacer.transform.SetParent(parent, false);
+            spacer.GetComponent<LayoutElement>().minHeight = height;
+        }
+
+        private TMP_Text NewText(
+            Transform parent, string name, int size, TMP_FontAsset font, TextAlignmentOptions align, Color colour)
+        {
+            var text = new GameObject(name, typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
+            text.transform.SetParent(parent, false);
+            text.font = font;
+            text.fontSize = size;
+            text.color = colour;
+            text.alignment = align;
+            text.textWrappingMode = TextWrappingModes.Normal;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        private Button NewButton(Transform parent, string name, string label, bool enabled)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var image = go.GetComponent<Image>();
+            image.color = Color.white;
+            var element = go.AddComponent<LayoutElement>();
+            element.minHeight = ButtonHeight;
+            element.flexibleWidth = 1f;
+
+            var button = go.GetComponent<Button>();
+            button.targetGraphic = image;
+            var colours = button.colors;
+            colours.normalColor = Gold;
+            colours.highlightedColor = Paper;
+            colours.pressedColor = Paper;
+            colours.selectedColor = Gold;
+            colours.disabledColor = Disabled;
+            colours.fadeDuration = 0f;
+            button.colors = colours;
+            button.interactable = enabled;
+
+            TMP_Text text = NewText(go.transform, "Label", Body, _semiBold, TextAlignmentOptions.Center, Ink);
+            text.text = label;
+            // A disabled button is never colour-only: grey fill with paper text, plus the note under it.
+            if (!enabled)
+                text.color = Paper;
+            Stretch(text.rectTransform);
+            return button;
+        }
+    }
+}

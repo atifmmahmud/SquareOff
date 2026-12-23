@@ -48,6 +48,7 @@ namespace KickOff.UI
         private GameObject _finishRow;
         private GameObject _confirmRow;
         private GameObject _startRow;
+        private GameObject _backRow;
         private Image _startShape;
         private TMP_Text _startPrompt;
         private Button _finish;
@@ -168,6 +169,10 @@ namespace KickOff.UI
             _finish = NewButton(finishHolder, "Finish Turn", HudModel.FinishLabel, out _finishLabel);
             _finish.onClick.AddListener(_model.PressFinish);
 
+            RectTransform backHolder = NewRow(panel, "BackRow", ButtonHeight);
+            _backRow = backHolder.gameObject;
+            NewButton(backHolder, "Back To Menu", HudModel.BackToMenuLabel, out _).onClick.AddListener(_model.PressBackToMenu);
+
             RectTransform confirmHolder = NewColumn(panel, "ConfirmRow");
             _confirmRow = confirmHolder.gameObject;
             _prompt = NewText(confirmHolder, "Prompt", Body, _semiBold, TextAlignmentOptions.Center);
@@ -192,7 +197,8 @@ namespace KickOff.UI
             _startPrompt.text = _model.StartPrompt;
             SetShape(_startShape, _model.TeamToPlay == Team.Home);
             _confirmRow.SetActive(_model.IsConfirming && !_model.StartVisible);
-            _finishRow.SetActive(!_model.IsConfirming && !_model.StartVisible);
+            _finishRow.SetActive(!_model.IsConfirming && !_model.StartVisible && !_model.BackToMenuVisible);
+            _backRow.SetActive(_model.BackToMenuVisible);
             _prompt.text = _model.ConfirmPrompt;
             _finish.interactable = _model.FinishEnabled;
             _finishLabel.text = HudModel.FinishLabel;
@@ -243,7 +249,7 @@ namespace KickOff.UI
             panel.sizeDelta = new Vector2(width, 0f);
         }
 
-        private static void EnsureEventSystem()
+        internal static void EnsureEventSystem()
         {
             if (EventSystem.current != null)
                 return;

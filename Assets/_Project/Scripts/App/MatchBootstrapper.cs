@@ -1,5 +1,3 @@
-using KickOff.Core;
-using KickOff.Input;
 using KickOff.UI;
 using KickOff.View;
 using UnityEngine;
@@ -7,8 +5,8 @@ using UnityEngine;
 namespace KickOff.App
 {
     /// <summary>
-    /// The only object in the match scene. Composes the camera, the match, the board and the
-    /// pointer input when the scene starts.
+    /// The only object in the scene. Builds the camera and the main menu once, then composes a
+    /// <see cref="MatchSession"/> on Play local and tears it down when the player leaves it.
     /// </summary>
     public sealed class MatchBootstrapper : MonoBehaviour
     {
@@ -17,61 +15,44 @@ namespace KickOff.App
         // Pitch, docs/art/STYLE.md. It also hides any hairline between tiles.
         private static readonly Color PitchColour = new Color32(0x0f, 0x51, 0x32, 0xff);
 
-        private MatchController _controller;
-        private ContestPopupModel _popupModel;
+        private Camera _camera;
+        private MenuModel _menu;
+        private MatchSession _session;
 
         private void Start()
         {
-            Camera matchCamera = CreateCamera();
-            var view = new GameObject("Board").AddComponent<BoardView>();
-            _controller = new MatchController(new Match(Seed), view);
-
-            var model = new HudModel();
-            HudView hud = HudView.Create(model);
-            model.FinishConfirmed += _controller.FinishTurn;
-            model.StartRequested += _controller.StartTurn;
-            _controller.Changed += () => model.Refresh(
-                _controller.State, _controller.GoalScorer, _controller.LastTurnover,
-                _controller.CanFinishTurn, _controller.AwaitingStart);
-            model.Refresh(_controller.State, null, null, _controller.CanFinishTurn, _controller.AwaitingStart);
-
-            var contests = new ContestPopupModel();
-            ContestPopupView popup = ContestPopupView.Create(contests);
-            // Sync first, so a new turn clears the old queue before this kick's contests join it.
-            _controller.ContestsResolved += results =>
-            {
-                contests.Sync(_controller.State.TurnNumber, _controller.State.IsMatchOver);
-                contests.Enqueue(results);
-            };
-            _controller.Changed += () => contests.Sync(_controller.State.TurnNumber, _controller.State.IsMatchOver);
-            _popupModel = contests;
-
-            var pointer = new GameObject("Pointer").AddComponent<PointerPress>();
-            pointer.Pressed += position =>
-            {
-                // A press anywhere moves the popup on. One on the card is only for the card.
-                // Ask before skipping: a card the press dismisses is gone by the time it is asked.
-                if (contests.Press(popup.IsOverPopup(position)))
-                    return;
-
-                // A press on the HUD is for the HUD. A press on the pitch answers "keep playing".
-                if (hud.IsOverHud(position))
-                    return;
-
-                model.Cancel();
-                _controller.Press(BoardLayout.ScreenToCell(matchCamera, position));
-            };
-            pointer.Released += _controller.Release;
-            pointer.Cancelled += _controller.CancelPress;
+            _camera = CreateCamera();
+            _menu = new MenuModel();
+            _menu.PlayLocalRequested += StartMatch;
+            _menu.MatchLeft += EndMatch;
+            MenuView.Create(_menu);
         }
 
-        // Input is processed before Update, so a press locks the direction that is on screen.
-        private void Update()
+        private void OnDestroy()
         {
-            _controller?.Tick(Time.deltaTime);
-            // Unscaled, so the popup moves on even if time scale is ever changed.
-            _popupModel?.Tick(Time.unscaledDeltaTime);
+            if (_menu != null)
+            {
+                _menu.PlayLocalRequested -= StartMatch;
+                _menu.MatchLeft -= EndMatch;
+            }
+
+            EndMatch();
         }
+
+        private void StartMatch()
+        {
+            // The menu was clicked once and is now hidden, so there is never a match to replace.
+            EndMatch();
+            _session = new MatchSession(Seed, _camera, _menu.LeaveMatch);
+        }
+
+        private void EndMatch()
+        {
+            _session?.Dispose();
+            _session = null;
+        }
+
+        private void Update() => _session?.Tick(Time.deltaTime, Time.unscaledDeltaTime);
 
         private static Camera CreateCamera()
         {

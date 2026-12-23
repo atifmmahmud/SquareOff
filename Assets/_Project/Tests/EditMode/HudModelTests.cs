@@ -299,5 +299,22 @@ namespace KickOff.Tests.EditMode
 
             Assert.That(changes, Is.EqualTo(2));
         }
+
+        [Test]
+        public void BackToMenuShowsOnlyAtFullTimeAndRaisesTheEvent()
+        {
+            int requests = 0;
+            _model.BackToMenuRequested += () => requests++;
+
+            Refresh(AtTurn(3));
+            Assert.That(_model.BackToMenuVisible, Is.False);
+            _model.PressBackToMenu();
+            Assert.That(requests, Is.Zero);
+
+            Refresh(AtTurn(40, 1, 0, over: true));
+            Assert.That(_model.BackToMenuVisible, Is.True);
+            _model.PressBackToMenu();
+            Assert.That(requests, Is.EqualTo(1));
+        }
     }
 }
