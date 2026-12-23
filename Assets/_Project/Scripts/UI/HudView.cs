@@ -282,6 +282,7 @@ namespace KickOff.UI
             var panel = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
             panel.SetParent(parent, false);
             panel.GetComponent<Image>().color = Panel;
+            UiSkin.ApplyPanel(panel.GetComponent<Image>());
             var layout = panel.gameObject.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(32, 32, 24, 24);
             layout.spacing = 12f;
@@ -388,6 +389,7 @@ namespace KickOff.UI
             colours.disabledColor = Disabled;
             colours.fadeDuration = 0f;
             button.colors = colours;
+            UiSkin.ApplyButton(button, image);
 
             labelText = NewText(go.transform, "Label", Body, _semiBold, TextAlignmentOptions.Center);
             labelText.color = Ink;

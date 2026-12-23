@@ -278,6 +278,7 @@ namespace KickOff.UI
             colours.disabledColor = Disabled;
             colours.fadeDuration = 0f;
             button.colors = colours;
+            UiSkin.ApplyButton(button, image);
             button.interactable = enabled;
 
             TMP_Text text = NewText(go.transform, "Label", Body, _semiBold, TextAlignmentOptions.Center, Ink);

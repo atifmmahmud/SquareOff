@@ -43,14 +43,30 @@ Highlights differ by shape as well: selected is four corner brackets, valid is a
 
 | Sprite | Pixels | Notes |
 |---|---|---|
-| `spr_pitch_a`, `spr_pitch_b` | 100 x 100 | checker; use `a` where column + row (both from 0) is even |
-| `spr_goal_home` | 100 x 100 | b1 to e1; gold bar on the bottom edge |
-| `spr_goal_away` | 100 x 100 | b8 to e8; blue bar on the top edge |
+| `spr_pitch_a`, `spr_pitch_b` | 100 x 100 | checker; use `a` where column + row (both from 0) is even. Mowing bands 25 px tall and one level of grain on the palette colour (mean unchanged), 2 px chalk on each edge at 22% |
+| `spr_goal_home` | 100 x 100 | b1 to e1; net of diagonal cords 20 px apart with knots, a paper goal line and a gold bar on the bottom edge |
+| `spr_goal_away` | 100 x 100 | b8 to e8; same net, blue bar on the top edge |
 | `spr_piece_home`, `spr_piece_away` | 100 x 100 | token about 0.84 units across |
 | `spr_piece_home_keeper`, `spr_piece_away_keeper` | 100 x 100 | goalkeeper |
-| `spr_ball` | 48 x 48 | 0.44 units across |
+| `spr_ball` | 48 x 48 | 0.44 units across; ink outline, paper body, shaded crescent low right, ink pentagon panels |
 | `spr_highlight_selected`, `_valid`, `_invalid` | 100 x 100 | one cell |
 | `spr_square` | 100 x 100 | white; scale and tint for lines (goal zone, halfway line) and fills |
+| `spr_ui_panel` | 64 x 64 | 9-sliced, border 24: ink at 92% with a paper hairline edge |
+| `spr_ui_button`, `_hover`, `_pressed`, `_disabled`, `_focus` | 64 x 64 | 9-sliced, border 24; see "UI skin" |
+
+## UI skin (KO-030)
+
+Runtime-built uGUI (HUD, popup, menu) uses `UiSkin` (`Scripts/UI/UiSkin.cs`): the panel and button sprites above, type Sliced with `pixelsPerUnitMultiplier` 0.5 so the 24 px corners are 48 reference units on the 1920 x 1080 canvas. Sprites are pre-coloured, so the Image colour stays white and the Button transition is Sprite Swap. If a sprite is missing the views keep their old flat colours.
+
+| State | Look | Not colour alone because |
+|---|---|---|
+| normal | gold face, lit top edge, shaded bottom edge | baseline |
+| hover | paper face with an inner gold ring | double edge |
+| pressed | gold sunk in a thick ink frame, shadow on top | frame thickness |
+| disabled | grey, diagonal hatch, dashed paper edge | hatch and dashes |
+| focus (selected) | paper ring outside the ink edge | outer ring |
+
+Text on buttons stays ink on gold, paper or focus gold (7:1 or better) and paper on the disabled grey (5:1). Panels and buttons are generated in `ArtKitGenerator.Pass1.cs`; change shapes there.
 
 ## Drawing the board (KO-011)
 
@@ -78,6 +94,7 @@ The files are in `Assets/_Project/Art/Placeholder/Resources/Placeholder/`.
 
 - A carried ball sits at the carrier's position plus (0.28, -0.28), so the piece stays readable. A loose ball sits at the cell centre.
 - Set the camera background to pitch, which hides any hairline between tiles.
+- Chalk lines from `BoardView` are paper at 35% (KO-030, was 18%).
 - Sprites are pre-coloured: leave the renderer colour white. A piece that has moved is greyed by tinting it (50% grey, `BoardView`), not with new sprites.
 
 ## Filtering, atlas and compression
@@ -114,7 +131,7 @@ TMP's default font is still LiberationSans, so set the font on every text object
 
 ## Regenerating the placeholders
 
-Menu **KickOff > Art > Generate Placeholder Kit**, or in batchmode `-executeMethod KickOff.Editor.ArtKitGenerator.Generate`. The code is `Assets/_Project/Scripts/Editor/ArtKitGenerator.cs`: change shapes and colours there, not in the PNGs.
+Menu **KickOff > Art > Generate Placeholder Kit**, or in batchmode `-executeMethod KickOff.Editor.ArtKitGenerator.Generate`. The code is `Assets/_Project/Scripts/Editor/ArtKitGenerator.cs` and `ArtKitGenerator.Pass1.cs` (grass, net, UI skin): change shapes and colours there, not in the PNGs.
 
 ## Final art (later tasks)
 

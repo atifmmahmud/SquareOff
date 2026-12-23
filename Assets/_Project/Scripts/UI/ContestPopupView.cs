@@ -99,6 +99,7 @@ namespace KickOff.UI
             _panel = new GameObject("Card", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
             _panel.SetParent(canvasObject.transform, false);
             _panel.GetComponent<Image>().color = Panel;
+            UiSkin.ApplyPanel(_panel.GetComponent<Image>());
             var layout = _panel.gameObject.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(24, 24, 12, 12);
             layout.spacing = 6f;
