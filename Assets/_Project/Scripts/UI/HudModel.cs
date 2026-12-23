@@ -14,6 +14,7 @@ namespace KickOff.UI
         public const string ConfirmLabel = "Finish";
         public const string CancelLabel = "Keep playing";
         public const string StartLabel = "Start turn";
+        public const string BackToMenuLabel = "Back to menu";
 
         private int _turn;
 
@@ -56,6 +57,12 @@ namespace KickOff.UI
         /// <summary>"Away: start the kickoff turn", or empty when Start turn is not showing.</summary>
         public string StartPrompt => StartVisible ? $"{TeamName(TeamToPlay)}: start the kickoff turn" : string.Empty;
 
+        /// <summary>True at full time. Shown in place of Finish Turn.</summary>
+        public bool BackToMenuVisible => IsMatchOver;
+
+        /// <summary>Raised when Back to menu is pressed. It changes no match state.</summary>
+        public event Action BackToMenuRequested;
+
         public event Action FinishConfirmed;
 
         /// <summary>Raised when Start turn is pressed. It changes no match state.</summary>
@@ -93,6 +100,13 @@ namespace KickOff.UI
             _turn = state.TurnNumber;
 
             Changed?.Invoke();
+        }
+
+        /// <summary>The Back to menu button. Does nothing unless the match is over.</summary>
+        public void PressBackToMenu()
+        {
+            if (BackToMenuVisible)
+                BackToMenuRequested?.Invoke();
         }
 
         /// <summary>The Start turn button. Does nothing unless it is showing.</summary>
