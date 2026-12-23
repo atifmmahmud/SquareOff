@@ -256,9 +256,11 @@ Possession changes only through pickup (3.3), tackle (7.1), save, interception o
 
 If, when the carrier's team finishes its turn, 3 or more opponents are adjacent to the carrier, the ball passes to one of them with no roll.
 
-- It goes to the adjacent opponent with the highest Strength; ties go to the lowest cell byte.
+- It goes to the adjacent opponent with the highest stat, measured as in 7.4: Save/Reach for a keeper standing in its own goal zone, Strength for every other piece. Ties go to the lowest cell byte.
 - This is checked only at that moment, so the carrier's team always has a turn to move or pass out. It is not checked on a turn that ended with a goal.
+- A turnover on turn 20 happens, and is then cleared by the half-time reset (9.2). A turnover on turn 40 happens, but the match is over and the score cannot change.
 - Example: Home's carrier is on c5 with Away outfield pieces on b6, c6 and d4. Home presses Finish Turn without moving or kicking, and the ball goes to d4 (byte 21, lower than b6 = 31 and c6 = 32).
+- Example: Home's carrier is on c7 with the Away keeper on c8 and Away outfield pieces on b6 and d6. Home finishes its turn, and the ball goes to the keeper: it is in its own goal zone, so it counts Save/Reach 7 against 5 for the others.
 
 ### 7.4 Contest odds
 
