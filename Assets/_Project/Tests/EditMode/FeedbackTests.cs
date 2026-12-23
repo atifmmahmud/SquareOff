@@ -353,11 +353,11 @@ namespace KickOff.Tests.EditMode
         [Test]
         public void HowToPlayAgreesWithTheRulesOnTheTurnAndTheKick()
         {
-            string body = MenuModel.HowToPlayBody;
+            string body = string.Join("\n", HelpModel.Pages.Select(p => p.Body));
 
             Assert.That(body, Does.Contain("cannot move later in that turn"));
             Assert.That(body, Does.Not.Contain("cannot move that turn"));
-            Assert.That(body, Does.Contain("carrier twice"), "RULES.md 5.1: two taps to aim");
+            Assert.That(body, Does.Contain("tap it again"), "RULES.md 5.1: two taps to aim");
             Assert.That(body, Does.Contain("3").Or.Contain("three"), "RULES.md 7.3");
         }
     }

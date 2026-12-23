@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using KickOff.Core;
 using TMPro;
 using UnityEngine;
@@ -53,7 +52,8 @@ namespace KickOff.UI
         private TMP_Text _finishLabel;
         private TMP_Text _prompt;
         private Vector2Int _screenSize;
-        private readonly List<RaycastResult> _hits = new List<RaycastResult>();
+        private GameObject _messageRow;
+        private GameObject _hintDismiss;
 
         public static HudView Create(HudModel model)
         {
@@ -65,13 +65,11 @@ namespace KickOff.UI
         /// <summary>True if a press at this screen position lands on the HUD, so the pitch must ignore it.</summary>
         public bool IsOverHud(Vector2 screenPosition)
         {
-            EventSystem events = EventSystem.current;
-            if (events == null)
-                return false;
-
-            _hits.Clear();
-            events.RaycastAll(new PointerEventData(events) { position = screenPosition }, _hits);
-            return _hits.Count > 0;
+            // The only things on this canvas are the two panels and what they hold, and the overlay
+            // canvas has no camera, so a rectangle test gives the answer a raycast did, with no
+            // per-move garbage (WebGL).
+            return RectTransformUtility.RectangleContainsScreenPoint(_info, screenPosition, null)
+                || RectTransformUtility.RectangleContainsScreenPoint(_actions, screenPosition, null);
         }
 
         private void OnDestroy()
@@ -128,7 +126,13 @@ namespace KickOff.UI
             _homeScore = NewScoreColumn(scoreRow, "Home", circle: true, HomeColour);
             NewText(scoreRow, "Dash", Big, _regular, TextAlignmentOptions.Center, 40f).text = "\u2013";
             _awayScore = NewScoreColumn(scoreRow, "Away", circle: false, AwayColour);
-            _turn = NewText(panel, "Turn", Body, _regular, TextAlignmentOptions.Center);
+            // The turn counter and the Help button share a row, so Help costs no height at 360 px.
+            RectTransform turnRow = NewRow(panel, "TurnRow", 96f);
+            _turn = NewText(turnRow, "Turn", Body, _regular, TextAlignmentOptions.Center);
+            _turn.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            Button help = NewButton(turnRow, "Help", HudModel.HelpLabel, out _);
+            help.onClick.AddListener(_model.PressHelp);
+            SmallButton(help, 216f);
 
             RectTransform whoseRow = NewRow(panel, "Whose", 72f);
             _turnShape = NewShape(whoseRow, circle: true, HomeColour, 48f);
@@ -155,7 +159,14 @@ namespace KickOff.UI
         private void BuildActions(RectTransform panel)
         {
             _result = NewText(panel, "Result", Big, _semiBold, TextAlignmentOptions.Center);
-            _message = NewText(panel, "Message", Body, _regular, TextAlignmentOptions.Center);
+            RectTransform messageRow = NewRow(panel, "MessageRow", 0f);
+            _messageRow = messageRow.gameObject;
+            _message = NewText(messageRow, "Message", Body, _regular, TextAlignmentOptions.Center);
+            _message.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            Button gotIt = NewButton(messageRow, "Got It", HudModel.HintDismissLabel, out _);
+            gotIt.onClick.AddListener(_model.DismissHint);
+            SmallButton(gotIt, 216f);
+            _hintDismiss = gotIt.gameObject;
 
             RectTransform startHolder = NewColumn(panel, "StartRow");
             _startRow = startHolder.gameObject;
@@ -191,7 +202,9 @@ namespace KickOff.UI
             SetShape(_turnShape, _model.TeamToPlay == Team.Home);
 
             SetOrHide(_result, _model.ResultText);
-            SetOrHide(_message, _model.MessageText);
+            _message.text = _model.MessageText;
+            _messageRow.SetActive(_model.MessageText.Length > 0);
+            _hintDismiss.SetActive(_model.HintVisible);
 
             _startRow.SetActive(_model.StartVisible);
             _startPrompt.text = _model.StartPrompt;
@@ -210,6 +223,16 @@ namespace KickOff.UI
             shape.sprite = sprite;
             shape.transform.parent.GetComponent<Image>().sprite = sprite;
             shape.color = home ? HomeColour : AwayColour;
+        }
+
+        // A shorter, fixed-width button for beside text: 96 reference units is 32 px at 360 px wide.
+        private static void SmallButton(Button button, float width)
+        {
+            var element = button.GetComponent<LayoutElement>();
+            element.minHeight = 96f;
+            element.preferredWidth = width;
+            element.minWidth = width;
+            element.flexibleWidth = 0f;
         }
 
         private static void SetOrHide(TMP_Text text, string value)

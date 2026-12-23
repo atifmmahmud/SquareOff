@@ -19,6 +19,9 @@ namespace KickOff.App
         private MenuModel _menu;
         private MatchSession _session;
 
+        // Lives as long as the page: the first-turn hints are shown once per session, in memory only.
+        private readonly HintModel _hints = new HintModel();
+
         private void Start()
         {
             _camera = CreateCamera();
@@ -43,7 +46,8 @@ namespace KickOff.App
         {
             // The menu was clicked once and is now hidden, so there is never a match to replace.
             EndMatch();
-            _session = new MatchSession(Seed, _camera, _menu.LeaveMatch);
+            _session = new MatchSession(
+                Seed, _camera, _menu.LeaveMatch, _menu.OpenHelpInMatch, () => _menu.BlocksPitch, _hints);
         }
 
         private void EndMatch()

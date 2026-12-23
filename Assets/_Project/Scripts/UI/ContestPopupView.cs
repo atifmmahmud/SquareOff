@@ -38,7 +38,6 @@ namespace KickOff.UI
         private SideColumn _home;
         private SideColumn _away;
         private float _aspect;
-        private readonly List<RaycastResult> _hits = new List<RaycastResult>();
 
         private struct SideColumn
         {
@@ -57,19 +56,10 @@ namespace KickOff.UI
         /// <summary>True if a press at this screen position lands on the popup card.</summary>
         public bool IsOverPopup(Vector2 screenPosition)
         {
-            EventSystem events = EventSystem.current;
-            if (events == null || !_model.IsVisible)
-                return false;
-
-            _hits.Clear();
-            events.RaycastAll(new PointerEventData(events) { position = screenPosition }, _hits);
-            foreach (RaycastResult hit in _hits)
-            {
-                if (hit.gameObject.transform.IsChildOf(_panel))
-                    return true;
-            }
-
-            return false;
+            // A rectangle test on the card: the overlay canvas has no camera, and this runs on every
+            // mouse move, so it must not allocate (WebGL).
+            return _model.IsVisible
+                && RectTransformUtility.RectangleContainsScreenPoint(_panel, screenPosition, null);
         }
 
         private void OnDestroy()

@@ -1,3 +1,4 @@
+using System.Linq;
 using KickOff.UI;
 using NUnit.Framework;
 
@@ -120,8 +121,9 @@ namespace KickOff.Tests.EditMode
         [Test]
         public void HowToPlayTextCoversTheCoreRulesAndUsesOnlyFontCharacters()
         {
-            string body = MenuModel.HowToPlayBody;
-            Assert.That(body, Does.Contain("once"));
+            // KO-028: the single HowToPlayBody became the pages of HelpModel.
+            string body = string.Join("\n", HelpModel.Pages.Select(p => p.Body));
+            Assert.That(body, Does.Contain("once per turn"));
             Assert.That(body, Does.Contain("final"));
             Assert.That(body, Does.Contain("20 turns"));
             foreach (char c in body)

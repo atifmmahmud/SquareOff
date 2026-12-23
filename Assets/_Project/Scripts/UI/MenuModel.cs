@@ -23,32 +23,24 @@ namespace KickOff.UI
         public const string PlayOnlineLabel = "Play online";
         public const string PlayOnlineNote = "Coming in v0.3";
         public const string HowToPlayLabel = "How to play";
-        public const string BackLabel = "Back";
-        public const string HowToPlayTitle = "How to play";
+        public const string HowToPlayTitle = HelpModel.Title;
 
-        /// <summary>Short and accurate to docs/design/RULES.md. KO-028 replaces this with the full overlay.</summary>
-        public const string HowToPlayBody =
-            "\u2022 Two teams of five take turns. Home is a circle, Away is a square.\n\n" +
-            "\u2022 On your turn, move each piece at most once. Tap a piece, then a dotted cell. " +
-            "Every move is final: there is no undo.\n\n" +
-            "\u2022 Your team may kick once per turn. Tap the ball carrier twice to start the spinning arrow. " +
-            "Press anywhere to lock it, keep holding to charge the power bar and let go to kick. A quick tap is a short pass.\n\n" +
-            "\u2022 The carrier can move then kick, or kick and leave the others to move. " +
-            "A piece that has kicked cannot move later in that turn.\n\n" +
-            "\u2022 Move next to the other team's carrier to tackle for the ball. " +
-            "A goalkeeper tries to save shots near its goal.\n\n" +
-            "\u2022 If three opponents stand next to your carrier when you finish, they take the ball.\n\n" +
-            "\u2022 Press Finish Turn when you are done. Then it is the other team's turn.\n\n" +
-            "\u2022 A match is two halves of 20 turns, 10 for each team. Most goals at full time wins.";
+        /// <summary>The guide's pages and open state. Shared by the menu and the in-match Help button.</summary>
+        public HelpModel Help { get; } = new HelpModel();
+
+        public MenuModel()
+        {
+            Help.Changed += () => Changed?.Invoke();
+        }
 
         public AppScreen Screen { get; private set; } = AppScreen.Menu;
 
-        /// <summary>The menu or How to play is up, so the pitch must ignore input.</summary>
-        public bool BlocksPitch => Screen != AppScreen.InMatch;
+        /// <summary>The menu, or the guide (from the menu or opened in a match), is up: the pitch must ignore input.</summary>
+        public bool BlocksPitch => Screen != AppScreen.InMatch || Help.IsOpen;
 
         public bool MenuVisible => Screen == AppScreen.Menu;
 
-        public bool HowToPlayVisible => Screen == AppScreen.HowToPlay;
+        public bool HowToPlayVisible => Help.IsOpen;
 
         public bool PlayLocalEnabled => true;
 
@@ -84,17 +76,25 @@ namespace KickOff.UI
                 return;
 
             Screen = AppScreen.HowToPlay;
-            Changed?.Invoke();
+            Help.Open();
         }
 
-        /// <summary>The Back button on How to play.</summary>
+        /// <summary>The Help button inside a match. The screen stays InMatch, so closing returns exactly there.</summary>
+        public void OpenHelpInMatch()
+        {
+            if (Screen == AppScreen.InMatch)
+                Help.Open();
+        }
+
+        /// <summary>Close on the guide: back to the menu, or back to the match it was opened from.</summary>
         public void PressBack()
         {
-            if (Screen != AppScreen.HowToPlay)
+            if (!Help.IsOpen)
                 return;
 
-            Screen = AppScreen.Menu;
-            Changed?.Invoke();
+            if (Screen == AppScreen.HowToPlay)
+                Screen = AppScreen.Menu;
+            Help.Close();
         }
 
         /// <summary>"Back to menu" at full time. Does nothing outside a match.</summary>
@@ -103,6 +103,7 @@ namespace KickOff.UI
             if (Screen != AppScreen.InMatch)
                 return;
 
+            Help.Close();
             Screen = AppScreen.Menu;
             Changed?.Invoke();
             MatchLeft?.Invoke();

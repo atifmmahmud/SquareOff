@@ -74,6 +74,12 @@ namespace KickOff.App
         /// </summary>
         public string Notice => _cue.TextVisible ? _cue.Text : null;
 
+        /// <summary>The selected piece, or null. For hints only.</summary>
+        public Piece SelectedPiece => _selection.Selected;
+
+        /// <summary>True while the aim marker is up (also while charging). For hints only.</summary>
+        public bool IsAiming => _aim != null;
+
         /// <summary>Where the aim marker points, or null if not aiming.</summary>
         public byte? AimDirection => _aim?.Direction;
 

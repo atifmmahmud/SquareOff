@@ -15,6 +15,8 @@ namespace KickOff.UI
         public const string CancelLabel = "Keep playing";
         public const string StartLabel = "Start turn";
         public const string BackToMenuLabel = "Back to menu";
+        public const string HelpLabel = "Help";
+        public const string HintDismissLabel = "Got it";
 
         private int _turn;
 
@@ -60,6 +62,18 @@ namespace KickOff.UI
         /// <summary>True at full time. Shown in place of Finish Turn.</summary>
         public bool BackToMenuVisible => IsMatchOver;
 
+        /// <summary>True while <see cref="MessageText"/> is a first-turn hint, which can be dismissed.</summary>
+        public bool HintVisible { get; private set; }
+
+        /// <summary>The Help button is always there. It opens the guide and changes no match state.</summary>
+        public bool HelpVisible => true;
+
+        /// <summary>Raised when Help is pressed. The app opens the guide; nothing in the match changes.</summary>
+        public event Action HelpRequested;
+
+        /// <summary>Raised when the hint is dismissed, so its owner can use it up and refresh.</summary>
+        public event Action HintDismissed;
+
         /// <summary>Raised when Back to menu is pressed. It changes no match state.</summary>
         public event Action BackToMenuRequested;
 
@@ -75,10 +89,11 @@ namespace KickOff.UI
         /// <param name="lastTurnover">The surrounded-carrier turnover that ended the last turn, if any.</param>
         /// <param name="canFinishTurn">Whether the controller will accept Finish Turn.</param>
         /// <param name="awaitingStart">Whether the controller is waiting for Start turn after a goal.</param>
-        /// <param name="notice">A short, passing reason for a refused press. Shown only when there is no goal or turnover message.</param>
+        /// <param name="notice">A short, passing reason for a refused press. Wins over the turnover message, loses to a goal.</param>
+        /// <param name="hint">A first-turn hint. Shown only when nothing else is on the message line.</param>
         public void Refresh(
             MatchState state, Team? goalScorer, Turnover? lastTurnover, bool canFinishTurn, bool awaitingStart = false,
-            string notice = null)
+            string notice = null, string hint = null)
         {
             if (state == null)
                 throw new ArgumentNullException(nameof(state));
@@ -92,9 +107,14 @@ namespace KickOff.UI
                 ? string.Empty
                 : $"{TeamName(state.TeamToPlay)} to {(state.IsKickoffTurn ? "kick off" : "play")}";
             ResultText = ResultLabel(state);
-            MessageText = Message(state, goalScorer, lastTurnover);
+            // Priority: goal, then a fresh refusal notice, then the surrounded turnover (which the
+            // match keeps for the whole turn, so it must not hide a newer notice), then a hint.
+            string goal = GoalMessage(state, goalScorer);
+            MessageText = goal;
             if (MessageText.Length == 0 && !state.IsMatchOver && !string.IsNullOrEmpty(notice))
                 MessageText = notice;
+            if (MessageText.Length == 0)
+                MessageText = TurnoverMessage(state, lastTurnover);
             StartVisible = awaitingStart && !state.IsMatchOver;
             FinishEnabled = canFinishTurn && !state.IsMatchOver && !StartVisible;
 
@@ -103,7 +123,27 @@ namespace KickOff.UI
                 IsConfirming = false;
             _turn = state.TurnNumber;
 
+            // A hint only fills an empty line: never over a goal, turnover, notice or Start turn,
+            // and never while the Finish question is up.
+            HintVisible = false;
+            if (MessageText.Length == 0 && !string.IsNullOrEmpty(hint) && !state.IsMatchOver
+                && !StartVisible && !IsConfirming)
+            {
+                MessageText = hint;
+                HintVisible = true;
+            }
+
             Changed?.Invoke();
+        }
+
+        /// <summary>The Help button. Changes nothing but what is on screen.</summary>
+        public void PressHelp() => HelpRequested?.Invoke();
+
+        /// <summary>The "Got it" button. Does nothing unless a hint is showing.</summary>
+        public void DismissHint()
+        {
+            if (HintVisible)
+                HintDismissed?.Invoke();
         }
 
         /// <summary>The Back to menu button. Does nothing unless the match is over.</summary>
@@ -187,23 +227,24 @@ namespace KickOff.UI
             }
         }
 
-        private static string Message(MatchState state, Team? goalScorer, Turnover? turnover)
+        private static string GoalMessage(MatchState state, Team? goalScorer)
         {
-            if (goalScorer.HasValue)
-            {
-                string goal = $"Goal for {TeamName(goalScorer.Value)}!";
-                if (state.IsMatchOver)
-                    return goal;
-                return $"{goal} {TeamName(state.TeamToPlay)} kicks off.";
-            }
+            if (!goalScorer.HasValue)
+                return string.Empty;
 
-            if (turnover.HasValue && !state.IsMatchOver)
-            {
-                Turnover t = turnover.Value;
-                return $"{TeamName(t.From)}'s carrier was surrounded: {TeamName(t.To)} took the ball at {t.ToCell}.";
-            }
+            string goal = $"Goal for {TeamName(goalScorer.Value)}!";
+            if (state.IsMatchOver)
+                return goal;
+            return $"{goal} {TeamName(state.TeamToPlay)} kicks off.";
+        }
 
-            return string.Empty;
+        private static string TurnoverMessage(MatchState state, Turnover? turnover)
+        {
+            if (!turnover.HasValue || state.IsMatchOver)
+                return string.Empty;
+
+            Turnover t = turnover.Value;
+            return $"{TeamName(t.From)}'s carrier was surrounded: {TeamName(t.To)} took the ball at {t.ToCell}.";
         }
     }
 }

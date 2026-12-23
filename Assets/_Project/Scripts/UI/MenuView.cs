@@ -23,6 +23,7 @@ namespace KickOff.UI
         private const int TitleSize = 144;
         private const float ButtonHeight = 120f;
         private const float ColumnWidth = 900f;
+        private const float DiagramHeight = 260f;
 
         private MenuModel _model;
         private TMP_FontAsset _regular;
@@ -30,6 +31,12 @@ namespace KickOff.UI
         private GameObject _menu;
         private GameObject _howTo;
         private ScrollRect _scroll;
+        private TMP_Text _heading;
+        private TMP_Text _body;
+        private TMP_Text _counter;
+        private RectTransform _diagram;
+        private Button _back;
+        private Button _next;
         private readonly System.Collections.Generic.List<RectTransform> _columns = new System.Collections.Generic.List<RectTransform>();
 
         public static MenuView Create(MenuModel model)
@@ -109,8 +116,14 @@ namespace KickOff.UI
             column.anchorMin = new Vector2(0.5f, 0f);
             column.anchorMax = new Vector2(0.5f, 1f);
             column.sizeDelta = new Vector2(ColumnWidth, -96f);
-            TMP_Text heading = NewText(column, "Heading", 72, _semiBold, TextAlignmentOptions.Center, Gold);
-            heading.text = MenuModel.HowToPlayTitle;
+            _heading = NewText(column, "Heading", 64, _semiBold, TextAlignmentOptions.Center, Gold);
+
+            // The picture: a fixed-height holder that HelpDiagrams fills, centred on it.
+            var diagram = new GameObject("Diagram", typeof(RectTransform), typeof(LayoutElement));
+            diagram.transform.SetParent(column, false);
+            diagram.GetComponent<LayoutElement>().minHeight = DiagramHeight;
+            diagram.GetComponent<LayoutElement>().preferredHeight = DiagramHeight;
+            _diagram = diagram.GetComponent<RectTransform>();
 
             var scrollObject = new GameObject("Scroll", typeof(RectTransform), typeof(ScrollRect));
             scrollObject.transform.SetParent(column, false);
@@ -139,8 +152,7 @@ namespace KickOff.UI
             layout.childForceExpandHeight = false;
             layout.padding = new RectOffset(8, 8, 8, 8);
 
-            TMP_Text body = NewText(content, "Body", Body, _regular, TextAlignmentOptions.TopLeft, Paper);
-            body.text = MenuModel.HowToPlayBody;
+            _body = NewText(content, "Body", Body, _regular, TextAlignmentOptions.TopLeft, Paper);
 
             _scroll.viewport = viewport;
             _scroll.content = content;
@@ -149,7 +161,22 @@ namespace KickOff.UI
             _scroll.movementType = ScrollRect.MovementType.Clamped;
             _scroll.scrollSensitivity = 60f;
 
-            NewButton(column, "Back", MenuModel.BackLabel, true).onClick.AddListener(_model.PressBack);
+            _counter = NewText(column, "PageCounter", Body, _regular, TextAlignmentOptions.Center, Muted);
+
+            var row = new GameObject("Buttons", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            row.transform.SetParent(column, false);
+            var rowLayout = row.GetComponent<HorizontalLayoutGroup>();
+            rowLayout.spacing = 16f;
+            rowLayout.childControlWidth = true;
+            rowLayout.childControlHeight = true;
+            rowLayout.childForceExpandWidth = true;
+            rowLayout.childForceExpandHeight = false;
+            row.GetComponent<LayoutElement>().minHeight = ButtonHeight;
+            _back = NewButton(row.transform, "Back", HelpModel.BackLabel, true);
+            _back.onClick.AddListener(_model.Help.Back);
+            NewButton(row.transform, "Close", HelpModel.CloseLabel, true).onClick.AddListener(_model.PressBack);
+            _next = NewButton(row.transform, "Next", HelpModel.NextLabel, true);
+            _next.onClick.AddListener(_model.Help.Next);
         }
 
         private void Render()
@@ -159,9 +186,19 @@ namespace KickOff.UI
                 UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
             _menu.SetActive(_model.MenuVisible);
             _howTo.SetActive(_model.HowToPlayVisible);
-            // Opaque cover only while a menu screen is up; in a match the canvas draws nothing.
-            if (_model.HowToPlayVisible && _scroll != null)
-                _scroll.verticalNormalizedPosition = 1f;
+            if (!_model.HowToPlayVisible)
+                return;
+
+            // The guide is up (from the menu, or over a match): redraw the current page.
+            HelpModel help = _model.Help;
+            _heading.text = help.Page.Title;
+            _body.text = help.Page.Body;
+            _counter.text = help.PageCounter;
+            // A greyed-out Back or Next is paired with the page counter, so it is not colour alone.
+            _back.interactable = help.CanBack;
+            _next.interactable = help.CanNext;
+            HelpDiagrams.Build(_diagram, help.Page.Diagram, _regular);
+            _scroll.verticalNormalizedPosition = 1f;
         }
 
         private static void Stretch(RectTransform rect)
