@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using KickOff.Core;
+using TMPro;
 using UnityEngine;
 
 namespace KickOff.View
@@ -23,6 +24,8 @@ namespace KickOff.View
         private const int PowerBackOrder = 70;
         private const int PowerFillOrder = 71;
         private const int PowerTickOrder = 72;
+        private const int PowerLabelBackOrder = 73;
+        private const int PowerLabelOrder = 74;
         private const float LineWidth = 0.04f;
 
         // The power bar. Its length is the ceiling, so a stronger kicker has a longer bar.
@@ -30,6 +33,12 @@ namespace KickOff.View
         private const float PowerHeight = 0.16f;
         private const float PowerOffset = 0.62f;
         private const float PowerEdge = 0.03f;
+        private const int PowerBandStripes = 3;
+        private const float PowerCapHeight = 0.05f;
+        private const float PowerLabelSize = 3.2f;
+        private const float PowerLabelHeight = 0.34f;
+        private const float PowerLabelOffset = 0.22f;
+        private const float PowerLabelPad = 0.1f;
 
         // The aim marker, in units from the carrier's centre: it starts at the edge of the token.
         private const float AimStart = 0.44f;
@@ -63,6 +72,10 @@ namespace KickOff.View
         private Transform _power;
         private SpriteRenderer _powerBack;
         private SpriteRenderer _powerFill;
+        private SpriteRenderer[] _powerBand;
+        private SpriteRenderer _powerCap;
+        private SpriteRenderer _powerLabelBack;
+        private TextMeshPro _powerLabel;
         private readonly List<SpriteRenderer> _powerTicks = new List<SpriteRenderer>();
 
         /// <summary>
@@ -264,46 +277,73 @@ namespace KickOff.View
         /// </summary>
         /// <param name="carrier">Null for no bar.</param>
         /// <param name="direction">The aim, as for <see cref="ShowAim"/>.</param>
-        /// <param name="barCells">How full the bar is, in cells.</param>
-        /// <param name="ceilingCells">The length of the whole bar, in cells.</param>
-        public void ShowPower(Cell? carrier, byte direction, float barCells, int ceilingCells)
+        /// <param name="bar">What to show: its length is the ceiling, with cell marks, a top band and a label.</param>
+        public void ShowPower(Cell? carrier, byte direction, PowerBarModel bar)
         {
             if (_pieces == null)
                 throw new InvalidOperationException("Show a state before a power bar.");
 
-            _power.gameObject.SetActive(carrier.HasValue);
-            if (!carrier.HasValue)
+            _power.gameObject.SetActive(carrier.HasValue && bar != null);
+            if (!carrier.HasValue || bar == null)
                 return;
 
+            int ceilingCells = bar.CeilingCells;
             float width = ceilingCells * PowerCellWidth;
             Vector2 centre = BoardLayout.CellToWorld(carrier.Value);
             bool aimsDown = direction > 64 && direction < 192;
             bool above = carrier.Value.Row == 1 || (aimsDown && carrier.Value.Row < Cell.Rows);
-            float limit = (BoardLayout.Width - width) / 2f - PowerEdge;
+            float side = above ? 1f : -1f;
+
+            _powerLabel.text = bar.Label;
+            _powerLabel.ForceMeshUpdate();
+            float labelWidth = _powerLabel.preferredWidth + 2f * PowerLabelPad;
+            float halfWidth = Mathf.Max(width, labelWidth) / 2f;
+            float limit = Mathf.Max(0f, BoardLayout.Width / 2f - halfWidth - PowerEdge);
             _power.localPosition = new Vector2(
-                Mathf.Clamp(centre.x, -limit, limit), centre.y + (above ? PowerOffset : -PowerOffset));
+                Mathf.Clamp(centre.x, -limit, limit), centre.y + side * PowerOffset);
 
             _powerBack.transform.localScale =
                 new Vector3(width + 2f * PowerEdge, PowerHeight + 2f * PowerEdge, 1f);
 
-            float filled = Mathf.Clamp(barCells, 0f, ceilingCells) * PowerCellWidth;
+            float filled = Mathf.Clamp(bar.FillCells, 0f, ceilingCells) * PowerCellWidth;
             _powerFill.transform.localPosition = new Vector2((filled - width) / 2f, 0f);
             _powerFill.transform.localScale = new Vector3(filled, PowerHeight, 1f);
 
             // One mark between each pair of cells.
-            while (_powerTicks.Count < ceilingCells - 1)
+            while (_powerTicks.Count < bar.TickCount)
                 _powerTicks.Add(CreatePowerPart("Mark", PowerTickOrder, Ink));
 
             for (int i = 0; i < _powerTicks.Count; i++)
             {
-                bool used = i < ceilingCells - 1;
+                bool used = i < bar.TickCount;
                 _powerTicks[i].gameObject.SetActive(used);
                 if (!used)
                     continue;
 
-                _powerTicks[i].transform.localPosition = new Vector2((i + 1) * PowerCellWidth - width / 2f, 0f);
+                _powerTicks[i].transform.localPosition = new Vector2(bar.TickCell(i) * PowerCellWidth - width / 2f, 0f);
                 _powerTicks[i].transform.localScale = new Vector3(PowerEdge, PowerHeight, 1f);
             }
+
+            // The top band: stripes across the last cell and a cap above it. Shape, not colour. Decoration only.
+            float bandStart = bar.TopBandStartCell * PowerCellWidth - width / 2f;
+            float bandWidth = (bar.TopBandEndCell - bar.TopBandStartCell) * PowerCellWidth;
+            for (int i = 0; i < _powerBand.Length; i++)
+            {
+                float t = (i + 1f) / (_powerBand.Length + 1f);
+                _powerBand[i].transform.localPosition = new Vector2(bandStart + bandWidth * t, 0f);
+                _powerBand[i].transform.localScale = new Vector3(PowerEdge, PowerHeight, 1f);
+            }
+
+            _powerCap.transform.localPosition = new Vector2(
+                bandStart + bandWidth / 2f, side * (PowerHeight / 2f + PowerEdge + PowerCapHeight / 2f));
+            _powerCap.transform.localScale = new Vector3(bandWidth + 2f * PowerEdge, PowerCapHeight, 1f);
+
+            // The label sits on the far side of the bar from the carrier.
+            _powerLabelBack.transform.localPosition = new Vector2(
+                0f, side * (PowerHeight / 2f + PowerEdge + PowerLabelOffset));
+            _powerLabelBack.transform.localScale =
+                new Vector3(labelWidth, PowerLabelHeight, 1f);
+            _powerLabel.transform.localPosition = _powerLabelBack.transform.localPosition;
         }
 
         private void CreatePower()
@@ -312,6 +352,27 @@ namespace KickOff.View
             _power.SetParent(transform, false);
             _powerBack = CreatePowerPart("Back", PowerBackOrder, Ink);
             _powerFill = CreatePowerPart("Fill", PowerFillOrder, Paper);
+
+            _powerBand = new SpriteRenderer[PowerBandStripes];
+            for (int i = 0; i < _powerBand.Length; i++)
+                _powerBand[i] = CreatePowerPart("Band", PowerTickOrder, Ink);
+
+            _powerCap = CreatePowerPart("BandCap", PowerTickOrder, Paper);
+            _powerLabelBack = CreatePowerPart("LabelBack", PowerLabelBackOrder, Ink);
+
+            var text = new GameObject("Label");
+            text.transform.SetParent(_power, false);
+            _powerLabel = text.AddComponent<TextMeshPro>();
+            var font = Resources.Load<TMP_FontAsset>("Fonts/IBMPlexSans-SemiBold SDF");
+            if (font != null)
+                _powerLabel.font = font;
+            _powerLabel.fontSize = PowerLabelSize;
+            _powerLabel.alignment = TextAlignmentOptions.Center;
+            _powerLabel.enableWordWrapping = false;
+            _powerLabel.color = Paper;
+            _powerLabel.rectTransform.sizeDelta = new Vector2(6f, PowerLabelHeight);
+            _powerLabel.GetComponent<MeshRenderer>().sortingOrder = PowerLabelOrder;
+
             _power.gameObject.SetActive(false);
         }
 

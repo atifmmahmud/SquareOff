@@ -219,8 +219,9 @@ namespace KickOff.App
             _view.ShowPower(
                 shown ? _selection.Selected.Cell : (Cell?)null,
                 _aim?.Direction ?? 0,
-                shown ? _charge.BarMicroCells / (float)KickPower.MicroCellsPerCell : 0f,
-                shown ? _charge.CeilingCells : 0);
+                shown
+                    ? new PowerBarModel(_selection.Selected.Stats.ShotPower, _charge.Power, _charge.BarMicroCells)
+                    : null);
         }
     }
 }
