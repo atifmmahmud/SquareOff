@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using KickOff.Core;
 using TMPro;
@@ -8,23 +9,18 @@ using UnityEngine.UI;
 namespace KickOff.UI
 {
     /// <summary>
-    /// Draws a <see cref="ContestPopupModel"/> with uGUI, built from code. A compact card in the
-    /// upper part of the screen: the pitch and the HUD stay usable around it, and the card
-    /// itself is only a skip target. It has its own canvas above the HUD.
+    /// Draws a <see cref="ContestPopupModel"/> with uGUI, built from code. A small card at the top
+    /// of the screen, below the safe area: portrait over the score box (the pitch stays clear),
+    /// landscape in the right-hand strip beside the pitch. Each side is one line (shape, name, role
+    /// and stat, percent). The card is only a skip target. It has its own canvas above the HUD.
     /// </summary>
     public sealed class ContestPopupView : MonoBehaviour
     {
         // docs/art/STYLE.md palette.
-        private static readonly Color Ink = new Color32(0x1c, 0x1c, 0x1c, 0xff);
         private static readonly Color Paper = new Color32(0xfa, 0xfa, 0xf8, 0xff);
         private static readonly Color HomeColour = new Color32(0xf5, 0x9e, 0x0b, 0xff);
         private static readonly Color AwayColour = new Color32(0x38, 0xbd, 0xf8, 0xff);
-        private static readonly Color Panel = new Color(0x1c / 255f, 0x1c / 255f, 0x1c / 255f, 0.95f);
-
-        // Reference units (1920 x 1080); 48 reads as 16 px at 360 x 640.
-        private const int Body = 48;
-        private const int Detail = 40;
-        private const float BarHeight = 28f;
+        private static readonly Color Panel = new Color(0x1c / 255f, 0x1c / 255f, 0x1c / 255f, 0.92f);
 
         private ContestPopupModel _model;
         private TMP_FontAsset _regular;
@@ -35,11 +31,12 @@ namespace KickOff.UI
         private TMP_Text _result;
         private RectTransform _homeSegment;
         private RectTransform _awaySegment;
-        private SideColumn _home;
-        private SideColumn _away;
-        private float _aspect;
+        private SideRow _home;
+        private SideRow _away;
+        private Vector2Int _screenSize;
+        private readonly List<Action<float, float>> _metrics = new List<Action<float, float>>();
 
-        private struct SideColumn
+        private struct SideRow
         {
             public TMP_Text Name;
             public TMP_Text Stat;
@@ -70,11 +67,13 @@ namespace KickOff.UI
 
         private void Update()
         {
-            float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 1f;
-            if (!Mathf.Approximately(aspect, _aspect))
+            var size = new Vector2Int(Screen.width, Screen.height);
+            if (size != _screenSize)
             {
-                _aspect = aspect;
-                ApplyLayout(aspect >= 1.6f);
+                _screenSize = size;
+                foreach (Action<float, float> apply in _metrics)
+                    apply(size.x, size.y);
+                ApplyLayout();
             }
         }
 
@@ -98,63 +97,58 @@ namespace KickOff.UI
 
             _panel = new GameObject("Card", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
             _panel.SetParent(canvasObject.transform, false);
-            _panel.GetComponent<Image>().color = Panel;
-            UiSkin.ApplyPanel(_panel.GetComponent<Image>());
+            var panelImage = _panel.GetComponent<Image>();
+            panelImage.color = Panel;
+            UiSkin.ApplyPanel(panelImage);
+            if (panelImage.sprite != null)
+                panelImage.color = new Color(1f, 1f, 1f, 0.97f);
             var layout = _panel.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(24, 24, 12, 12);
-            layout.spacing = 6f;
             layout.childAlignment = TextAnchor.UpperCenter;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
             _panel.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            _metrics.Add((w, h) =>
+            {
+                float pad = HudLayout.Padding(w, h);
+                layout.padding = new RectOffset(
+                    Mathf.RoundToInt(pad), Mathf.RoundToInt(pad), Mathf.RoundToInt(pad * 0.75f), Mathf.RoundToInt(pad * 0.75f));
+                layout.spacing = pad * 0.4f;
+                UiSkin.SetCornerScale(panelImage, HudLayout.CornerMultiplier(w, h, HudLayout.PanelCornerPixels));
+            });
 
-            RectTransform titleRow = NewRow(_panel, "TitleRow", 56f);
-            _title = NewText(titleRow, "Title", Body, _semiBold, TextAlignmentOptions.Left);
+            RectTransform titleRow = NewRow(_panel, "TitleRow");
+            _title = NewText(titleRow, "Title", TextSize.Body, _semiBold, TextAlignmentOptions.Left);
             _title.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
-            _count = NewText(titleRow, "Count", Detail, _regular, TextAlignmentOptions.Right);
+            _count = NewText(titleRow, "Count", TextSize.Detail, _regular, TextAlignmentOptions.Right);
 
-            RectTransform sides = NewRow(_panel, "Sides", 0f);
-            _home = BuildSide(sides, "Home", circle: true, HomeColour);
-            _away = BuildSide(sides, "Away", circle: false, AwayColour);
+            _home = BuildSide(_panel, "Home", circle: true, HomeColour);
+            _away = BuildSide(_panel, "Away", circle: false, AwayColour);
 
             BuildBar(_panel);
 
             // The winner replaces nothing: it joins the card as one wrapping line, only after the odds.
-            _result = NewText(_panel, "Result", Detail, _semiBold, TextAlignmentOptions.Center);
+            _result = NewText(_panel, "Result", TextSize.Body, _semiBold, TextAlignmentOptions.Center);
 
             _model.Changed += Render;
-            _aspect = 0f;
+            _screenSize = Vector2Int.zero;
             Update();
             Render();
         }
 
-        private SideColumn BuildSide(Transform parent, string team, bool circle, Color colour)
+        // Team shape, name, role and stat, and percent on one line, so the side is never told by colour alone.
+        // In a narrow strip the stat wraps under the name rather than shrinking below 16 px.
+        private SideRow BuildSide(Transform parent, string team, bool circle, Color colour)
         {
-            var column = new GameObject(team + "Column", typeof(RectTransform)).GetComponent<RectTransform>();
-            column.SetParent(parent, false);
-            var layout = column.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.childAlignment = TextAnchor.UpperCenter;
-            layout.childControlWidth = true;
-            layout.childControlHeight = true;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-            column.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
-
-            // Team shape, name and percent on one line, so the side is never told by colour alone.
-            RectTransform nameRow = NewRow(column, "Name", 52f);
-            NewShape(nameRow, circle, colour, 40f);
-            var side = new SideColumn { Name = NewText(nameRow, "Label", Body, _semiBold, TextAlignmentOptions.Left) };
-            side.Name.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
-            side.Percent = NewText(nameRow, "Percent", Body, _semiBold, TextAlignmentOptions.Right);
-
-            // Role and stat on their own line, sized down to fit rather than wrapping into the row above.
-            side.Stat = NewText(column, "Stat", Detail, _regular, TextAlignmentOptions.Left);
-            side.Stat.enableAutoSizing = true;
-            side.Stat.fontSizeMin = 32f;
-            side.Stat.fontSizeMax = Detail;
-            side.Stat.textWrappingMode = TextWrappingModes.NoWrap;
+            RectTransform row = NewRow(parent, team + "Row");
+            NewShape(row, circle, colour);
+            var side = new SideRow { Name = NewText(row, "Label", TextSize.Body, _semiBold, TextAlignmentOptions.Left) };
+            side.Name.textWrappingMode = TextWrappingModes.NoWrap;
+            side.Stat = NewText(row, "Stat", TextSize.Detail, _regular, TextAlignmentOptions.Left);
+            side.Stat.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            side.Percent = NewText(row, "Percent", TextSize.Body, _semiBold, TextAlignmentOptions.Right);
+            side.Percent.textWrappingMode = TextWrappingModes.NoWrap;
             return side;
         }
 
@@ -165,7 +159,8 @@ namespace KickOff.UI
             bar.SetParent(parent, false);
             bar.GetComponent<Image>().color = Paper;
             bar.GetComponent<Image>().raycastTarget = false;
-            bar.gameObject.AddComponent<LayoutElement>().minHeight = BarHeight;
+            var element = bar.gameObject.AddComponent<LayoutElement>();
+            _metrics.Add((w, h) => element.minHeight = Mathf.Max(14f, 6f / HudLayout.ScaleFactor(w, h)));
 
             _homeSegment = NewSegment(bar, "HomeSegment", HomeColour);
             _awaySegment = NewSegment(bar, "AwaySegment", AwayColour);
@@ -178,8 +173,8 @@ namespace KickOff.UI
             var image = segment.GetComponent<Image>();
             image.color = colour;
             image.raycastTarget = false;
-            segment.offsetMin = new Vector2(0f, 6f);
-            segment.offsetMax = new Vector2(0f, -6f);
+            segment.offsetMin = new Vector2(0f, 3f);
+            segment.offsetMax = new Vector2(0f, -3f);
             return segment;
         }
 
@@ -205,63 +200,68 @@ namespace KickOff.UI
             _result.gameObject.SetActive(_model.ResultText.Length > 0);
         }
 
-        private static void Draw(SideColumn column, ContestSideText side)
+        private static void Draw(SideRow row, ContestSideText side)
         {
-            column.Name.text = side.Name;
-            column.Percent.text = $"{side.Percent}%";
-            column.Stat.text = $"{side.Role}, {side.Stat}";
+            row.Name.text = side.Name;
+            row.Percent.text = $"{side.Percent}%";
+            row.Stat.text = $"{side.Role}, {side.Stat}";
         }
 
-        // A thin strip. Portrait: just under the HUD info panel (about the top fifth). Landscape:
-        // top centre, above the side panels' vertical extent.
-        private void ApplyLayout(bool landscape)
+        // Top of the screen, below the safe area, off the pitch. Portrait: top centre over the score box,
+        // which is not needed while a contest plays. Landscape: top of the right strip, beside the pitch.
+        private void ApplyLayout()
         {
-            if (landscape)
+            float w = Screen.width;
+            float h = Screen.height;
+            float margin = HudLayout.Padding(w, h);
+            float inset = HudLayout.TopInset(w, h, Screen.safeArea.yMax);
+            if (HudLayout.IsLandscape(w, h))
             {
-                _panel.anchorMin = _panel.anchorMax = new Vector2(0.5f, 0.99f);
-                _panel.pivot = new Vector2(0.5f, 1f);
-                _panel.sizeDelta = new Vector2(1000f, 0f);
+                _panel.anchorMin = _panel.anchorMax = _panel.pivot = new Vector2(1f, 1f);
+                _panel.anchoredPosition = new Vector2(-margin, -(inset + margin));
             }
             else
             {
-                _panel.anchorMin = new Vector2(0f, 0.78f);
-                _panel.anchorMax = new Vector2(1f, 0.78f);
+                _panel.anchorMin = _panel.anchorMax = new Vector2(0.5f, 1f);
                 _panel.pivot = new Vector2(0.5f, 1f);
-                _panel.sizeDelta = new Vector2(-32f, 0f);
+                _panel.anchoredPosition = new Vector2(0f, -(inset + margin * 0.5f));
             }
 
-            _panel.anchoredPosition = Vector2.zero;
+            _panel.sizeDelta = new Vector2(HudLayout.NoticeWidth(w, h), 0f);
         }
 
-        private static RectTransform NewRow(Transform parent, string name, float height)
+        private RectTransform NewRow(Transform parent, string name)
         {
             var row = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
             row.SetParent(parent, false);
             var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.spacing = 24f;
             layout.childAlignment = TextAnchor.MiddleCenter;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = false;
             layout.childForceExpandHeight = false;
-            row.gameObject.AddComponent<LayoutElement>().minHeight = height;
+            _metrics.Add((w, h) => layout.spacing = HudLayout.Padding(w, h) * 0.6f);
             return row;
         }
 
-        private TMP_Text NewText(Transform parent, string name, int size, TMP_FontAsset font, TextAlignmentOptions align)
+        // Body size or the secondary size; both keep the 16 px floor.
+        private enum TextSize { Body, Detail }
+
+        private TMP_Text NewText(Transform parent, string name, TextSize size, TMP_FontAsset font, TextAlignmentOptions align)
         {
             var text = new GameObject(name, typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             text.transform.SetParent(parent, false);
             text.font = font;
-            text.fontSize = size;
             text.color = Paper;
             text.alignment = align;
             text.textWrappingMode = TextWrappingModes.Normal;
             text.raycastTarget = false;
+            _metrics.Add((w, h) =>
+                text.fontSize = size == TextSize.Detail ? HudLayout.DetailSize(w, h) : HudLayout.BodySize(w, h));
             return text;
         }
 
-        private static void NewShape(Transform parent, bool circle, Color colour, float size)
+        private void NewShape(Transform parent, bool circle, Color colour)
         {
             var holder = new GameObject("Shape", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
             holder.SetParent(parent, false);
@@ -270,8 +270,7 @@ namespace KickOff.UI
             edge.color = Paper;
             edge.raycastTarget = false;
             var element = holder.gameObject.AddComponent<LayoutElement>();
-            element.preferredWidth = size;
-            element.preferredHeight = size;
+            _metrics.Add((w, h) => element.preferredWidth = element.preferredHeight = HudLayout.BodySize(w, h) * 0.8f);
 
             var inner = new GameObject("Fill", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
             inner.SetParent(holder, false);

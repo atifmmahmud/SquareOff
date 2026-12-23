@@ -38,6 +38,10 @@ namespace KickOff.UI
         private Button _back;
         private Button _next;
         private readonly System.Collections.Generic.List<RectTransform> _columns = new System.Collections.Generic.List<RectTransform>();
+        // Help pages follow HudLayout sizes (smaller type, 16 px and 44 px floors), reapplied when the screen changes.
+        private readonly System.Collections.Generic.List<System.Action<float, float>> _helpMetrics = new System.Collections.Generic.List<System.Action<float, float>>();
+        private RectTransform _helpColumn;
+        private Vector2Int _screenSize;
 
         public static MenuView Create(MenuModel model)
         {
@@ -55,6 +59,20 @@ namespace KickOff.UI
                 float width = parent != null ? Mathf.Min(ColumnWidth, parent.rect.width - 96f) : ColumnWidth;
                 if (width > 0f && !Mathf.Approximately(column.sizeDelta.x, width))
                     column.sizeDelta = new Vector2(width, column.sizeDelta.y);
+            }
+
+            var size = new Vector2Int(Screen.width, Screen.height);
+            if (size != _screenSize)
+            {
+                _screenSize = size;
+                foreach (System.Action<float, float> apply in _helpMetrics)
+                    apply(size.x, size.y);
+                if (_helpColumn != null)
+                {
+                    // Top and bottom margin, never under the safe area at the top.
+                    float margin = Mathf.Max(48f, HudLayout.TopInset(size.x, size.y, Screen.safeArea.yMax) + HudLayout.Padding(size.x, size.y));
+                    _helpColumn.sizeDelta = new Vector2(_helpColumn.sizeDelta.x, -2f * margin);
+                }
             }
         }
 
@@ -116,7 +134,9 @@ namespace KickOff.UI
             column.anchorMin = new Vector2(0.5f, 0f);
             column.anchorMax = new Vector2(0.5f, 1f);
             column.sizeDelta = new Vector2(ColumnWidth, -96f);
-            _heading = NewText(column, "Heading", 64, _semiBold, TextAlignmentOptions.Center, Gold);
+            _helpColumn = column;
+            _heading = NewText(column, "Heading", 40, _semiBold, TextAlignmentOptions.Left, Gold);
+            HelpSize(_heading, 1.35f, 22f);
 
             // The picture: a fixed-height holder that HelpDiagrams fills, centred on it.
             var diagram = new GameObject("Diagram", typeof(RectTransform), typeof(LayoutElement));
@@ -153,6 +173,7 @@ namespace KickOff.UI
             layout.padding = new RectOffset(8, 8, 8, 8);
 
             _body = NewText(content, "Body", Body, _regular, TextAlignmentOptions.TopLeft, Paper);
+            HelpSize(_body, 1f, 0f);
 
             _scroll.viewport = viewport;
             _scroll.content = content;
@@ -162,6 +183,7 @@ namespace KickOff.UI
             _scroll.scrollSensitivity = 60f;
 
             _counter = NewText(column, "PageCounter", Body, _regular, TextAlignmentOptions.Center, Muted);
+            HelpSize(_counter, 0.85f, 0f);
 
             var row = new GameObject("Buttons", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(column, false);
@@ -171,12 +193,21 @@ namespace KickOff.UI
             rowLayout.childControlHeight = true;
             rowLayout.childForceExpandWidth = true;
             rowLayout.childForceExpandHeight = false;
-            row.GetComponent<LayoutElement>().minHeight = ButtonHeight;
-            _back = NewButton(row.transform, "Back", HelpModel.BackLabel, true);
+            LayoutElement rowElement = row.GetComponent<LayoutElement>();
+            _helpMetrics.Add((w, h) => rowElement.minHeight = HudLayout.ButtonHeight(w, h));
+            _back = NewButton(row.transform, "Back", HelpModel.BackLabel, true, help: true);
             _back.onClick.AddListener(_model.Help.Back);
-            NewButton(row.transform, "Close", HelpModel.CloseLabel, true).onClick.AddListener(_model.PressBack);
-            _next = NewButton(row.transform, "Next", HelpModel.NextLabel, true);
+            NewButton(row.transform, "Close", HelpModel.CloseLabel, true, help: true).onClick.AddListener(_model.PressBack);
+            _next = NewButton(row.transform, "Next", HelpModel.NextLabel, true, help: true);
             _next.onClick.AddListener(_model.Help.Next);
+        }
+
+        // Help type follows HudLayout: smaller on a desktop, never under 16 px. The heading is a step above body.
+        private void HelpSize(TMP_Text text, float factor, float desktopFloor)
+        {
+            _helpMetrics.Add((w, h) =>
+                text.fontSize = Mathf.Max(desktopFloor, HudLayout.BodySize(w, h) * factor,
+                    HudLayout.MinBodyPixels / HudLayout.ScaleFactor(w, h)));
         }
 
         private void Render()
@@ -258,7 +289,7 @@ namespace KickOff.UI
             return text;
         }
 
-        private Button NewButton(Transform parent, string name, string label, bool enabled)
+        private Button NewButton(Transform parent, string name, string label, bool enabled, bool help = false)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(parent, false);
@@ -287,6 +318,17 @@ namespace KickOff.UI
             if (!enabled)
                 text.color = Paper;
             Stretch(text.rectTransform);
+            if (help)
+            {
+                // Help buttons are smaller and squarer than the menu's: 44 px tall at least, 16 px label.
+                _helpMetrics.Add((w, h) =>
+                {
+                    element.minHeight = HudLayout.ButtonHeight(w, h);
+                    text.fontSize = HudLayout.BodySize(w, h);
+                    UiSkin.SetCornerScale(image, HudLayout.CornerMultiplier(w, h, HudLayout.ButtonCornerPixels));
+                });
+            }
+
             return button;
         }
     }

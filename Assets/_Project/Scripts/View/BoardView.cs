@@ -80,6 +80,7 @@ namespace KickOff.View
         private Vector2 _layoutBall;
         private BoardAnimation _animation;
         private SpriteRenderer _ball;
+        private readonly BallBlink _blink = new BallBlink();
         private Transform _aim;
         private readonly List<SpriteRenderer> _aimFill = new List<SpriteRenderer>();
         private SpriteRenderer _aimIllegal;
@@ -191,6 +192,23 @@ namespace KickOff.View
                 ClearCue();
                 Render();
             }
+        }
+
+        /// <summary>
+        /// Pulses the ball while <paramref name="kickAvailable"/> is true, to say a kick can be made.
+        /// Cosmetic. Call once a frame with unscaled time. The ball rests at full strength otherwise.
+        /// </summary>
+        public void TickBlink(bool kickAvailable, float seconds)
+        {
+            if (_pieces == null)
+                return;
+
+            _blink.ReducedMotion = Animation.ReducedMotion;
+            _blink.SetActive(kickAvailable);
+            _blink.Tick(seconds);
+            _ball.color = new Color(1f, 1f, 1f, _blink.Alpha);
+            float scale = _blink.Scale;
+            _ball.transform.localScale = new Vector3(scale, scale, 1f);
         }
 
         /// <summary>True while anything is sliding.</summary>

@@ -17,8 +17,10 @@ namespace KickOff.UI
         public const string BackToMenuLabel = "Back to menu";
         public const string HelpLabel = "Help";
         public const string HintDismissLabel = "Got it";
+        public const string PassReminder = "Pass: tap the ball carrier twice, then press and release quickly.";
 
         private int _turn;
+        private bool _kickAvailable;
 
         /// <summary>
         /// Ask before Finish Turn (RULES.md 3.1: a turn is final). A setting in KO-054, on by default.
@@ -65,6 +67,15 @@ namespace KickOff.UI
         /// <summary>True while <see cref="MessageText"/> is a first-turn hint, which can be dismissed.</summary>
         public bool HintVisible { get; private set; }
 
+        /// <summary>
+        /// True while the team to play can still kick, so the pass reminder shows. A separate line under
+        /// the message, so it never hides a goal, notice, turnover or hint. Hidden while the Finish
+        /// question is up.
+        /// </summary>
+        public bool ReminderVisible => _kickAvailable && !IsMatchOver && !StartVisible && !IsConfirming;
+
+        public string ReminderText => ReminderVisible ? PassReminder : string.Empty;
+
         /// <summary>The Help button is always there. It opens the guide and changes no match state.</summary>
         public bool HelpVisible => true;
 
@@ -91,9 +102,10 @@ namespace KickOff.UI
         /// <param name="awaitingStart">Whether the controller is waiting for Start turn after a goal.</param>
         /// <param name="notice">A short, passing reason for a refused press. Wins over the turnover message, loses to a goal.</param>
         /// <param name="hint">A first-turn hint. Shown only when nothing else is on the message line.</param>
+        /// <param name="kickAvailable">Whether the team to play can still start a kick (not aiming, not kicked, not waiting).</param>
         public void Refresh(
             MatchState state, Team? goalScorer, Turnover? lastTurnover, bool canFinishTurn, bool awaitingStart = false,
-            string notice = null, string hint = null)
+            string notice = null, string hint = null, bool kickAvailable = false)
         {
             if (state == null)
                 throw new ArgumentNullException(nameof(state));
@@ -132,6 +144,8 @@ namespace KickOff.UI
                 MessageText = hint;
                 HintVisible = true;
             }
+
+            _kickAvailable = kickAvailable;
 
             Changed?.Invoke();
         }
