@@ -13,7 +13,7 @@ namespace KickOff.Editor
     /// Bakes the placeholder sprites, their atlas and the IBM Plex TMP font assets described in
     /// docs/art/STYLE.md. Safe to run again: files are overwritten and keep their GUIDs.
     /// </summary>
-    public static class ArtKitGenerator
+    public static partial class ArtKitGenerator
     {
         private const string PlaceholderDir = "Assets/_Project/Art/Placeholder";
         private const string SpriteDir = PlaceholderDir + "/Resources/Placeholder";
@@ -48,48 +48,81 @@ namespace KickOff.Editor
         private static void GenerateSprites()
         {
             Directory.CreateDirectory(SpriteDir);
+            foreach (string name in SpriteNames)
+                Save(name, Build(name), SpriteBorder(name));
+        }
 
-            Save("spr_square", new Canvas(CellSize).Fill(Box(50, 50, 50, 50, 0), Color.white));
-            Save("spr_pitch_a", PitchTile(PitchA));
-            Save("spr_pitch_b", PitchTile(PitchB));
-            Save("spr_goal_home", GoalCell(Home, bottom: true));
-            Save("spr_goal_away", GoalCell(Away, bottom: false));
+        private static readonly string[] SpriteNames =
+        {
+            "spr_square", "spr_pitch_a", "spr_pitch_b", "spr_goal_home", "spr_goal_away",
+            "spr_piece_home", "spr_piece_home_keeper", "spr_piece_away", "spr_piece_away_keeper",
+            "spr_ball", "spr_highlight_selected", "spr_highlight_valid", "spr_highlight_invalid",
+            "spr_ui_panel", "spr_ui_button", "spr_ui_button_hover", "spr_ui_button_pressed",
+            "spr_ui_button_disabled", "spr_ui_button_focus"
+        };
 
+        private static Canvas Build(string name)
+        {
             // Home is a circle and Away a rounded square, so the teams differ without colour.
             Func<float, Shape> circle = inset => Circle(50, 50, 42 - inset);
             Func<float, Shape> square = inset => Box(50, 50, 38 - inset, 38 - inset, Mathf.Max(13 - inset, 3));
-            Save("spr_piece_home", Piece(circle, Home, keeper: false));
-            Save("spr_piece_home_keeper", Piece(circle, Home, keeper: true));
-            Save("spr_piece_away", Piece(square, Away, keeper: false));
-            Save("spr_piece_away_keeper", Piece(square, Away, keeper: true));
-
-            Save("spr_ball", Ball());
-            Save("spr_highlight_selected", Selected());
-            Save("spr_highlight_valid", ValidMove());
-            Save("spr_highlight_invalid", InvalidMove());
+            switch (name)
+            {
+                case "spr_square": return new Canvas(CellSize).Fill(Box(50, 50, 50, 50, 0), Color.white);
+                case "spr_pitch_a": return PitchTile(PitchA);
+                case "spr_pitch_b": return PitchTile(PitchB);
+                case "spr_goal_home": return GoalCell(Home, bottom: true);
+                case "spr_goal_away": return GoalCell(Away, bottom: false);
+                case "spr_piece_home": return Piece(circle, Home, keeper: false);
+                case "spr_piece_home_keeper": return Piece(circle, Home, keeper: true);
+                case "spr_piece_away": return Piece(square, Away, keeper: false);
+                case "spr_piece_away_keeper": return Piece(square, Away, keeper: true);
+                case "spr_ball": return Ball();
+                case "spr_highlight_selected": return Selected();
+                case "spr_highlight_valid": return ValidMove();
+                case "spr_highlight_invalid": return InvalidMove();
+                default: return UiSprite(name);
+            }
         }
 
         private static Canvas PitchTile(Color32 grass)
         {
-            // Two pixels of chalk on each side make a 4 px line between neighbouring cells.
+            // Mowing stripes and a little grain on the flat grass colour (mean preserved), then two
+            // pixels of chalk on each side make a 4 px line between neighbouring cells.
             return new Canvas(CellSize)
-                .Fill(Box(50, 50, 50, 50, 0), grass)
-                .Fill(Subtract(Box(50, 50, 50, 50, 0), Box(50, 50, 48, 48, 0)), Alpha(Paper, 0.18f));
+                .Map((x, y) => GrassPixel(grass, x, y))
+                .Fill(Subtract(Box(50, 50, 50, 50, 0), Box(50, 50, 48, 48, 0)), Alpha(Paper, 0.22f));
         }
 
         private static Canvas GoalCell(Color32 team, bool bottom)
         {
             var canvas = new Canvas(CellSize).Fill(Box(50, 50, 50, 50, 0), GoalMouth);
-            for (int offset = -100; offset <= 100; offset += 20)
+
+            // A net: diagonal cords 20 px apart with a knot at every crossing. Dense enough to read
+            // as a mesh in greyscale, which no other cell has.
+            for (int offset = -100; offset <= 100; offset += NetSpacing)
             {
-                canvas.Fill(Line(offset, 0, offset + 100, 100, 1.2f), Alpha(Paper, 0.28f));
-                canvas.Fill(Line(offset, 100, offset + 100, 0, 1.2f), Alpha(Paper, 0.28f));
+                canvas.Fill(Line(offset, 0, offset + 100, 100, 1.2f), Alpha(Paper, 0.38f));
+                canvas.Fill(Line(offset, 100, offset + 100, 0, 1.2f), Alpha(Paper, 0.38f));
             }
 
-            // Canvas y runs upward. The team bar sits on the outer edge of the pitch.
+            for (int i = -100; i <= 200; i += NetSpacing)
+            {
+                for (int j = -100; j <= 200; j += NetSpacing)
+                {
+                    // Crossings of x - y = i and x + y = j.
+                    float kx = (i + j) / 2f, ky = (j - i) / 2f;
+                    if (kx > 2 && kx < 98 && ky > 2 && ky < 98)
+                        canvas.Fill(Circle(kx, ky, 2.2f), Alpha(Paper, 0.6f));
+                }
+            }
+
+            // Canvas y runs upward. A paper goal line and the team bar sit on the outer edge of the pitch.
             return canvas
+                .Fill(Box(50, bottom ? 8 : 92, 50, 8, 0), Ink)
                 .Fill(Box(50, bottom ? 6 : 94, 50, 6, 0), team)
-                .Fill(Subtract(Box(50, 50, 50, 50, 0), Box(50, 50, 48, 48, 0)), Alpha(Paper, 0.18f));
+                .Fill(Box(50, bottom ? 13 : 87, 50, 1.5f, 0), Alpha(Paper, 0.9f))
+                .Fill(Subtract(Box(50, 50, 50, 50, 0), Box(50, 50, 48, 48, 0)), Alpha(Paper, 0.22f));
         }
 
         private static Canvas Piece(Func<float, Shape> shape, Color32 team, bool keeper)
@@ -108,9 +141,11 @@ namespace KickOff.Editor
 
         private static Canvas Ball()
         {
+            // Ink outline, paper body, a soft shaded crescent low right, and a pentagon pattern.
             var canvas = new Canvas(48)
-                .Fill(Circle(24, 24, 22), Ink)
-                .Fill(Circle(24, 24, 19), Paper);
+                .Fill(Circle(24, 24, 22.5f), Ink)
+                .Fill(Circle(24, 24, 19.5f), Paper)
+                .Fill(Subtract(Circle(24, 24, 19.5f), Circle(21, 27, 19.5f)), Alpha(Hex(0xc9c9c4), 0.75f));
 
             var pentagon = new Vector2[5];
             for (int i = 0; i < 5; i++)
@@ -119,8 +154,8 @@ namespace KickOff.Editor
                 var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
                 pentagon[i] = new Vector2(24, 24) + direction * 8.5f;
                 Vector2 rim = new Vector2(24, 24) + direction * 19;
-                canvas.Fill(Line(pentagon[i].x, pentagon[i].y, rim.x, rim.y, 1.2f), Ink);
-                canvas.Fill(Intersect(Circle(rim.x, rim.y, 5), Circle(24, 24, 20)), Ink);
+                canvas.Fill(Line(pentagon[i].x, pentagon[i].y, rim.x, rim.y, 1.3f), Ink);
+                canvas.Fill(Intersect(Circle(rim.x, rim.y, 5.5f), Circle(24, 24, 20.5f)), Ink);
             }
 
             return canvas.Fill(Polygon(pentagon), Ink);
@@ -156,7 +191,7 @@ namespace KickOff.Editor
                 .Fill(cross, Invalid);
         }
 
-        private static void Save(string name, Canvas canvas)
+        private static void Save(string name, Canvas canvas, Vector4 border)
         {
             string path = $"{SpriteDir}/{name}.png";
             File.WriteAllBytes(path, canvas.ToPng());
@@ -176,6 +211,7 @@ namespace KickOff.Editor
             settings.alphaIsTransparency = true;
             settings.sRGBTexture = true;
             settings.npotScale = TextureImporterNPOTScale.None;
+            settings.spriteBorder = border;
             importer.SetTextureSettings(settings);
             importer.maxTextureSize = 128;
             importer.textureCompression = TextureImporterCompression.CompressedHQ;
@@ -283,7 +319,7 @@ namespace KickOff.Editor
         private static Color Alpha(Color colour, float alpha) => new Color(colour.r, colour.g, colour.b, alpha);
 
         // Shapes are signed distance functions in pixels: negative inside.
-        private delegate float Shape(float x, float y);
+        internal delegate float Shape(float x, float y);
 
         private static Shape Circle(float cx, float cy, float radius) =>
             (x, y) => new Vector2(x - cx, y - cy).magnitude - radius;
@@ -333,7 +369,7 @@ namespace KickOff.Editor
         private static Shape Offset(Shape a, float dx, float dy) => (x, y) => a(x - dx, y - dy);
 
         /// <summary>A square RGBA image, origin bottom left, painted back to front.</summary>
-        private sealed class Canvas
+        internal sealed class Canvas
         {
             private readonly int _size;
             private readonly Color[] _pixels;
@@ -364,6 +400,28 @@ namespace KickOff.Editor
                 }
 
                 return this;
+            }
+
+            public int Size => _size;
+
+            /// <summary>Replaces every pixel with <c>pixel(x, y)</c>.</summary>
+            public Canvas Map(Func<int, int, Color32> pixel)
+            {
+                for (int y = 0; y < _size; y++)
+                {
+                    for (int x = 0; x < _size; x++)
+                        _pixels[y * _size + x] = pixel(x, y);
+                }
+
+                return this;
+            }
+
+            public Color32[] ToColors32()
+            {
+                var result = new Color32[_pixels.Length];
+                for (int i = 0; i < result.Length; i++)
+                    result[i] = _pixels[i];
+                return result;
             }
 
             public byte[] ToPng()
