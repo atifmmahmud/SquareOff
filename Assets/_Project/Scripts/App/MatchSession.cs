@@ -46,7 +46,8 @@ namespace KickOff.App
                 hints.Observe(Observe(_controller));
                 model.Refresh(
                     _controller.State, _controller.GoalScorer, _controller.LastTurnover,
-                    _controller.CanFinishTurn, _controller.AwaitingStart, _controller.Notice, hints.Text);
+                    _controller.CanFinishTurn, _controller.AwaitingStart, _controller.Notice, hints.Text,
+                    _controller.KickAvailable);
             }
 
             model.HintDismissed += () =>
@@ -113,6 +114,7 @@ namespace KickOff.App
             _controller.TickCue(unscaledDeltaTime);
             // Unscaled and cosmetic: the state is already final.
             _view.Tick(unscaledDeltaTime);
+            _view.TickBlink(_controller.KickAvailable, unscaledDeltaTime);
             // Unscaled, so the popup moves on even if time scale is ever changed.
             if (!blocked)
                 _popupModel.Tick(unscaledDeltaTime);

@@ -80,6 +80,12 @@ namespace KickOff.App
         /// <summary>True while the aim marker is up (also while charging). For hints only.</summary>
         public bool IsAiming => _aim != null;
 
+        /// <summary>
+        /// True while the team to play can still start a kick: it has the ball, has not kicked, and is
+        /// not aiming or waiting for Start turn. Only for the pass reminder and the blinking ball.
+        /// </summary>
+        public bool KickAvailable => KickAvailability.IsAvailable(_match.State, AwaitingStart, IsAiming);
+
         /// <summary>Where the aim marker points, or null if not aiming.</summary>
         public byte? AimDirection => _aim?.Direction;
 

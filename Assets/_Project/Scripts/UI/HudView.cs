@@ -53,6 +53,7 @@ namespace KickOff.UI
         private TMP_Text _prompt;
         private Vector2Int _screenSize;
         private GameObject _messageRow;
+        private TMP_Text _reminder;
         private GameObject _hintDismiss;
 
         public static HudView Create(HudModel model)
@@ -168,6 +169,10 @@ namespace KickOff.UI
             SmallButton(gotIt, 216f);
             _hintDismiss = gotIt.gameObject;
 
+            // Below the message, never in place of it. Smaller than body text but still 16 px at 360 wide.
+            _reminder = NewText(panel, "Reminder", Body, _regular, TextAlignmentOptions.Center);
+            _reminder.color = Gold;
+
             RectTransform startHolder = NewColumn(panel, "StartRow");
             _startRow = startHolder.gameObject;
             RectTransform startWho = NewRow(startHolder, "StartWho", 72f);
@@ -205,6 +210,7 @@ namespace KickOff.UI
             _message.text = _model.MessageText;
             _messageRow.SetActive(_model.MessageText.Length > 0);
             _hintDismiss.SetActive(_model.HintVisible);
+            SetOrHide(_reminder, _model.ReminderText);
 
             _startRow.SetActive(_model.StartVisible);
             _startPrompt.text = _model.StartPrompt;
