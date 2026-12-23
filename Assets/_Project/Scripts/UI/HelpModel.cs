@@ -83,7 +83,7 @@ namespace KickOff.UI
                 "Kick the ball into the other team's goal cells to score. " +
                 "A ball kicked into your own goal counts for the other team. " +
                 "Carrying the ball in never scores.\n\n" +
-                "A goal ends the turn at once. The other team then kicks off, after pressing Start turn.\n\n" +
+                "A goal ends the turn at once. The team that did not just play then kicks off, after pressing Start turn (after turn 20 it is always Away).\n\n" +
                 "Do as much or as little as you like on your turn, then press Finish Turn. " +
                 "It asks you to confirm, because a turn is final.\n\n" +
                 "A match is two halves of 20 turns, 10 for each team. " +

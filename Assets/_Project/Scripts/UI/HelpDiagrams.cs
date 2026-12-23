@@ -127,7 +127,7 @@ namespace KickOff.UI
             Shape(holder, true, new Vector2(x, -0.5f * cell), 14f, Paper);
             Shape(holder, true, new Vector2(x, 0.5f * cell), 14f, Paper);
             Shape(holder, true, new Vector2(x, 1.5f * cell), 24f, Paper);
-            Label(holder, font, "Ball in a goal cell is a goal. Then the other team kicks off.", new Vector2(150f, 0f),
+            Label(holder, font, "Ball in a goal cell is a goal. Then a kickoff.", new Vector2(150f, 0f),
                 new Vector2(380f, 230f), TextAlignmentOptions.Left);
         }
 
