@@ -102,7 +102,7 @@ Done when, per task:
 | KO-029 | UX/QA | Hot-seat playtest script and session, tuning notes into RULES.md **[atif plays]** | ui-ux-designer + atif | KO-020 |
 | KO-030 | ART | First art pass: pitch, ball, UI skin | art-director | KO-008 |
 | KO-031 | QA | WebGL smoke test: Chrome, Firefox, Safari, Edge; load time and memory noted | web-release | KO-020 |
-| KO-006 | OPS | Optional CI: GitHub Action running EditMode tests on PRs (GameCI) **[atif: Unity license secret]** | web-release | KO-003, KO-004 |
+| KO-006 | OPS | Optional CI: GitHub Action running EditMode tests on PRs (GameCI). **Skipped by Atif on 2026-12-22: no Unity licence secret will be added.** Tests run through `scripts/run-tests.ps1` instead | web-release | KO-003, KO-004 |
 | REL-0.2 | OPS | Release v0.2.0, site button becomes "Play (local beta)" | lead + atif | all above |
 
 Done when (key criteria; the issue body carries the full list):
