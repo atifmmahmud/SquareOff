@@ -29,8 +29,6 @@ namespace KickOff.UI
         private const int Body = 48;
         private const int Big = 72;
         private const float ButtonHeight = 120f;
-        private const float SidePanelWidth = 560f;
-        private const float MinSidePanelWidth = 420f;
 
         private HudModel _model;
         private Canvas _canvas;
@@ -54,7 +52,7 @@ namespace KickOff.UI
         private Button _finish;
         private TMP_Text _finishLabel;
         private TMP_Text _prompt;
-        private float _aspect;
+        private Vector2Int _screenSize;
         private readonly List<RaycastResult> _hits = new List<RaycastResult>();
 
         public static HudView Create(HudModel model)
@@ -84,10 +82,12 @@ namespace KickOff.UI
 
         private void Update()
         {
-            float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : 1f;
-            if (!Mathf.Approximately(aspect, _aspect))
+            // The side width depends on the size, not only the aspect, so any change re-lays out.
+            var size = new Vector2Int(Screen.width, Screen.height);
+            if (size != _screenSize)
             {
-                _aspect = aspect;
+                _screenSize = size;
+                float aspect = size.y > 0 ? size.x / (float)size.y : 1f;
                 ApplyLayout(aspect >= 1.6f);
             }
         }
@@ -117,7 +117,7 @@ namespace KickOff.UI
             BuildActions(_actions);
 
             _model.Changed += Render;
-            _aspect = 0f;
+            _screenSize = Vector2Int.zero;
             Update();
             Render();
         }
@@ -222,7 +222,7 @@ namespace KickOff.UI
         {
             if (landscape)
             {
-                float width = SideWidth();
+                float width = HudLayout.SideWidth(Screen.width, Screen.height);
                 SetPanel(_info, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), width);
                 SetPanel(_actions, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), width);
             }
@@ -233,13 +233,7 @@ namespace KickOff.UI
             }
         }
 
-        // The room beside the pitch (it is 6.4 of 8.4 cells wide at full height), in reference units.
-        private float SideWidth()
-        {
-            float scale = _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
-            float beside = (Screen.width - Screen.height * 6.4f / 8.4f) / 2f / scale;
-            return Mathf.Clamp(beside, MinSidePanelWidth, SidePanelWidth);
-        }
+
         private static void SetPanel(RectTransform panel, Vector2 min, Vector2 max, Vector2 pivot, float width)
         {
             panel.anchorMin = min;

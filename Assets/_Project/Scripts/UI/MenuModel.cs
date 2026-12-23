@@ -29,12 +29,12 @@ namespace KickOff.UI
         /// <summary>Short and accurate to docs/design/RULES.md. KO-028 replaces this with the full overlay.</summary>
         public const string HowToPlayBody =
             "\u2022 Two teams of five take turns. Home is a circle, Away is a square.\n\n" +
-            "\u2022 On your turn, move each piece at most once. Tap a piece, then a green cell. " +
+            "\u2022 On your turn, move each piece at most once. Tap a piece, then a dotted cell. " +
             "Every move is final: there is no undo.\n\n" +
-            "\u2022 Your team may kick once per turn. Tap the ball carrier to aim with the spinning arrow, " +
-            "then press and hold to charge the power bar and let go to kick. A quick tap is a short pass.\n\n" +
+            "\u2022 Your team may kick once per turn. Tap the ball carrier twice to start the spinning arrow. " +
+            "Press anywhere to lock it, keep holding to charge the power bar and let go to kick. A quick tap is a short pass.\n\n" +
             "\u2022 The carrier can move then kick, or kick and leave the others to move. " +
-            "A piece that has kicked cannot move that turn.\n\n" +
+            "A piece that has kicked cannot move later in that turn.\n\n" +
             "\u2022 Move next to the other team's carrier to tackle for the ball. " +
             "A goalkeeper tries to save shots near its goal.\n\n" +
             "\u2022 If three opponents stand next to your carrier when you finish, they take the ball.\n\n" +

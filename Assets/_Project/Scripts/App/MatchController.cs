@@ -29,6 +29,12 @@ namespace KickOff.App
         // Null unless the press that locked the aim is held.
         private PowerCharge _charge;
 
+        // The cue for the last refused press. Cosmetic: it gates nothing and the next action clears it.
+        private readonly PressCue _cue = new PressCue();
+
+        // Where a desktop pointer is, or null. Touch never sets it.
+        private Cell? _hoverCell;
+
         public MatchController(Match match, BoardView view)
         {
             _match = match ?? throw new ArgumentNullException(nameof(match));
@@ -62,6 +68,12 @@ namespace KickOff.App
         /// <summary>False when the match is over, and while waiting for Start turn.</summary>
         public bool CanFinishTurn => !_match.State.IsMatchOver && !AwaitingStart;
 
+        /// <summary>
+        /// The one-line reason for the last refused press while it is still showing, or null. It is
+        /// only for the HUD message and changes nothing.
+        /// </summary>
+        public string Notice => _cue.TextVisible ? _cue.Text : null;
+
         /// <summary>Where the aim marker points, or null if not aiming.</summary>
         public byte? AimDirection => _aim?.Direction;
 
@@ -83,7 +95,13 @@ namespace KickOff.App
                 return;
             }
 
+            PressRejection rejection = PressFeedback.Evaluate(_match.State, _selection.Selected, false, cell);
             MoveCommand? move = _selection.Press(_match.State, cell);
+            if (rejection != PressRejection.None)
+                StartCue(cell.Value, rejection);
+            else
+                ClearCue();
+
             if (move.HasValue)
             {
                 MoveResult moved = _match.Move(move.Value);
@@ -97,6 +115,7 @@ namespace KickOff.App
 
             ShowSelection();
             ShowAim();
+            ShowHover();
             Changed?.Invoke();
         }
 
@@ -120,6 +139,7 @@ namespace KickOff.App
                 _selection.Clear();
                 _aim = null;
                 _view.Transition(_match.State, result.Path);
+                ClearCue();
                 ShowSelection();
                 if (result.Contests.Count > 0)
                     ContestsResolved?.Invoke(result.Contests);
@@ -127,10 +147,15 @@ namespace KickOff.App
             else
             {
                 _aim.Unlock();
+                // The marker already shows the kick as illegal: this says why.
+                PressRejection rejection = PressFeedback.EvaluateKick(_match.State, kick);
+                if (rejection != PressRejection.None)
+                    StartCue(_selection.Selected.Cell, rejection);
             }
 
             ShowAim();
             ShowPower();
+            ShowHover();
             Changed?.Invoke();
         }
 
@@ -160,6 +185,31 @@ namespace KickOff.App
         }
 
         /// <summary>
+        /// Moves the refused-press cue on. Call once a frame with unscaled time: it is cosmetic.
+        /// Raises <see cref="Changed"/> when the reason stops showing, so the HUD drops it.
+        /// </summary>
+        public void TickCue(float seconds)
+        {
+            if (!_cue.Active)
+                return;
+
+            bool textEnded = _cue.Tick(seconds);
+            ShowCue();
+            if (textEnded)
+                Changed?.Invoke();
+        }
+
+        /// <summary>
+        /// The desktop pointer is over a cell, or null when it is off the pitch, over the HUD or gone.
+        /// Touch never calls this. It draws a hover and changes nothing else.
+        /// </summary>
+        public void Hover(Cell? cell)
+        {
+            _hoverCell = cell;
+            ShowHover();
+        }
+
+        /// <summary>
         /// The kicking-off team's Start turn button (RULES.md 9.3). Lets the turn after a goal
         /// begin. Changes no match state. Does nothing unless <see cref="AwaitingStart"/>.
         /// </summary>
@@ -170,6 +220,7 @@ namespace KickOff.App
 
             _awaitingStart = false;
             _goalScorer = null;
+            ShowHover();
             Changed?.Invoke();
         }
 
@@ -188,10 +239,45 @@ namespace KickOff.App
             _charge = null;
             _match.FinishTurn();
             _view.Transition(_match.State);
+            ClearCue();
             ShowSelection();
             ShowAim();
             ShowPower();
+            ShowHover();
             Changed?.Invoke();
+        }
+
+        private void StartCue(Cell cell, PressRejection rejection)
+        {
+            Piece there = _match.State.PieceAt(cell);
+            _cue.Start(cell, PressFeedback.Text(rejection), there != null, _view.ReducedMotion);
+            ShowCue();
+        }
+
+        private void ClearCue()
+        {
+            _cue.Clear();
+            ShowCue();
+        }
+
+        private void ShowCue()
+        {
+            if (!_cue.CellVisible)
+            {
+                _view.ShowCue(null, -1, 0f, 0f);
+                return;
+            }
+
+            Piece there = _match.State.PieceAt(_cue.Cell);
+            _view.ShowCue(_cue.Cell, _cue.HasPiece ? BoardView.IndexOf(there) : -1, _cue.ShakeOffset, _cue.Alpha);
+        }
+
+        private void ShowHover()
+        {
+            // Aiming and the wait for Start turn take presses, so nothing is under the pointer to pick.
+            HoverInfo hover = HoverResolver.Resolve(
+                _match.State, _selection.Selected, _selection.Destinations, _aim != null || AwaitingStart, _hoverCell);
+            _view.ShowHover(hover.Cell, hover.Kind);
         }
 
         private void ShowSelection() =>

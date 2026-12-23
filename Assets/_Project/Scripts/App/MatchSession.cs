@@ -34,7 +34,7 @@ namespace KickOff.App
             model.BackToMenuRequested += backToMenu;
             _controller.Changed += () => model.Refresh(
                 _controller.State, _controller.GoalScorer, _controller.LastTurnover,
-                _controller.CanFinishTurn, _controller.AwaitingStart);
+                _controller.CanFinishTurn, _controller.AwaitingStart, _controller.Notice);
             model.Refresh(_controller.State, null, null, _controller.CanFinishTurn, _controller.AwaitingStart);
 
             var contests = new ContestPopupModel();
@@ -67,12 +67,22 @@ namespace KickOff.App
             };
             pointer.Released += _controller.Release;
             pointer.Cancelled += _controller.CancelPress;
+
+            // A desktop mouse hovers; a touch screen never raises this.
+            var hover = new GameObject("Hover").AddComponent<PointerHover>();
+            hover.transform.SetParent(_root.transform, false);
+            hover.Moved += position =>
+            {
+                bool onPitch = position.HasValue && !hud.IsOverHud(position.Value) && !popup.IsOverPopup(position.Value);
+                _controller.Hover(onPitch ? BoardLayout.ScreenToCell(matchCamera, position.Value) : null);
+            };
         }
 
         /// <summary>Call once a frame. Input is processed before Update, so a press locks the direction on screen.</summary>
         public void Tick(float deltaTime, float unscaledDeltaTime)
         {
             _controller.Tick(deltaTime);
+            _controller.TickCue(unscaledDeltaTime);
             // Unscaled and cosmetic: the state is already final.
             _view.Tick(unscaledDeltaTime);
             // Unscaled, so the popup moves on even if time scale is ever changed.
