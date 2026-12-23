@@ -363,6 +363,8 @@ namespace KickOff.UI
             return button;
         }
 
+        internal static Sprite ShapeSprite(bool circle) => circle ? CircleSprite : SquareSprite;
+
         private static Sprite _circle;
         private static Sprite _square;
 

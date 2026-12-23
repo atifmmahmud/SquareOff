@@ -18,7 +18,8 @@ namespace KickOff.Core
     {
         internal ContestResult(
             ContestKind kind, Cell cell, Piece taker, Piece defender,
-            int takerStat, int defenderStat, int roll)
+            int takerStat, int defenderStat, int roll,
+            bool takerUsedSaveReach = false, bool defenderUsedSaveReach = false)
         {
             Kind = kind;
             Cell = cell;
@@ -29,6 +30,8 @@ namespace KickOff.Core
             TakerStat = takerStat;
             DefenderStat = defenderStat;
             Roll = roll;
+            TakerUsedSaveReach = takerUsedSaveReach;
+            DefenderUsedSaveReach = defenderUsedSaveReach;
         }
 
         public ContestKind Kind { get; }
@@ -53,6 +56,12 @@ namespace KickOff.Core
         /// <summary>The roll, 0 to A + B - 1.</summary>
         public int Roll { get; }
 
+        /// <summary>True if A is Save/Reach (a keeper in its own goal zone), for display.</summary>
+        public bool TakerUsedSaveReach { get; }
+
+        /// <summary>True if B is Save/Reach (a keeper in its own goal zone), for display.</summary>
+        public bool DefenderUsedSaveReach { get; }
+
         public bool TakerWon => Roll < TakerStat;
 
         /// <summary>The taker's chance, in percent, for display.</summary>
@@ -68,9 +77,16 @@ namespace KickOff.Core
             if (piece == null)
                 throw new ArgumentNullException(nameof(piece));
 
-            return piece.IsGoalkeeper && Board.IsInGoalZone(piece.Team, piece.Cell)
-                ? piece.Stats.SaveReach
-                : piece.Stats.Strength;
+            return UsesSaveReach(piece) ? piece.Stats.SaveReach : piece.Stats.Strength;
+        }
+
+        /// <summary>True if the piece contests with Save/Reach where it stands now (RULES.md 4.2).</summary>
+        public static bool UsesSaveReach(Piece piece)
+        {
+            if (piece == null)
+                throw new ArgumentNullException(nameof(piece));
+
+            return piece.IsGoalkeeper && Board.IsInGoalZone(piece.Team, piece.Cell);
         }
 
         /// <summary>
@@ -95,7 +111,9 @@ namespace KickOff.Core
             int b = StatOf(defender);
             uint x = Next(state.RandomState);
             state.RandomState = x;
-            return new ContestResult(kind, cell, taker, defender, a, b, (int)(x % (uint)(a + b)));
+            return new ContestResult(
+                kind, cell, taker, defender, a, b, (int)(x % (uint)(a + b)),
+                UsesSaveReach(taker), UsesSaveReach(defender));
         }
     }
 }
