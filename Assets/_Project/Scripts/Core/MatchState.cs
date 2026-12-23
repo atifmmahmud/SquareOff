@@ -186,8 +186,8 @@ namespace KickOff.Core
 
         /// <summary>
         /// RULES.md 7.3: if the carrier belongs to the team to play and 3 or more opponents are
-        /// adjacent, the ball goes to the adjacent opponent with the highest Strength, ties to
-        /// the lowest cell byte. No roll and no random state used. Returns null if nothing happens.
+        /// adjacent, the ball goes to the adjacent opponent with the highest stat as in 7.4
+        /// (Save/Reach for a keeper in its own goal zone, else Strength), ties to the lowest cell byte. No roll and no random state used. Returns null if nothing happens.
         /// </summary>
         internal Turnover? ResolveSurroundedCarrier()
         {
@@ -197,17 +197,21 @@ namespace KickOff.Core
 
             int adjacent = 0;
             Piece taker = null;
+            int takerStat = 0;
             foreach (Piece piece in _pieces)
             {
                 if (piece.Team == carrier.Team || !piece.Cell.IsAdjacentTo(carrier.Cell))
                     continue;
 
                 adjacent++;
+                int stat = Contests.StatOf(piece);
                 if (taker == null
-                    || piece.Stats.Strength > taker.Stats.Strength
-                    || (piece.Stats.Strength == taker.Stats.Strength
-                        && piece.Cell.ToByte() < taker.Cell.ToByte()))
+                    || stat > takerStat
+                    || (stat == takerStat && piece.Cell.ToByte() < taker.Cell.ToByte()))
+                {
                     taker = piece;
+                    takerStat = stat;
+                }
             }
 
             if (adjacent < 3)
