@@ -18,8 +18,16 @@ namespace KickOff.App
         private readonly MatchController _controller;
         private readonly ContestPopupModel _popupModel;
 
-        public MatchSession(uint seed, Camera matchCamera, System.Action backToMenu)
+        private readonly System.Func<bool> _inputBlocked;
+
+        /// <param name="openHelp">Opens the guide over the match. It changes nothing in the match.</param>
+        /// <param name="inputBlocked">True while the guide is up: the pitch ignores input and the aim marker waits.</param>
+        /// <param name="hints">The session's first-turn hints, which outlive one match.</param>
+        public MatchSession(
+            uint seed, Camera matchCamera, System.Action backToMenu, System.Action openHelp,
+            System.Func<bool> inputBlocked, HintModel hints)
         {
+            _inputBlocked = inputBlocked;
             _root = new GameObject("Match");
             _view = new GameObject("Board").AddComponent<BoardView>();
             var view = _view;
@@ -32,10 +40,22 @@ namespace KickOff.App
             model.FinishConfirmed += _controller.FinishTurn;
             model.StartRequested += _controller.StartTurn;
             model.BackToMenuRequested += backToMenu;
-            _controller.Changed += () => model.Refresh(
-                _controller.State, _controller.GoalScorer, _controller.LastTurnover,
-                _controller.CanFinishTurn, _controller.AwaitingStart, _controller.Notice);
-            model.Refresh(_controller.State, null, null, _controller.CanFinishTurn, _controller.AwaitingStart);
+            model.HelpRequested += openHelp;
+            void RefreshHud()
+            {
+                hints.Observe(Observe(_controller));
+                model.Refresh(
+                    _controller.State, _controller.GoalScorer, _controller.LastTurnover,
+                    _controller.CanFinishTurn, _controller.AwaitingStart, _controller.Notice, hints.Text);
+            }
+
+            model.HintDismissed += () =>
+            {
+                hints.Dismiss();
+                RefreshHud();
+            };
+            _controller.Changed += RefreshHud;
+            RefreshHud();
 
             var contests = new ContestPopupModel();
             ContestPopupView popup = ContestPopupView.Create(contests);
@@ -53,6 +73,10 @@ namespace KickOff.App
             pointer.transform.SetParent(_root.transform, false);
             pointer.Pressed += position =>
             {
+                // The guide covers everything: a press belongs to it, and the match stays as it was.
+                if (inputBlocked())
+                    return;
+
                 // A press anywhere moves the popup on. One on the card is only for the card.
                 // Ask before skipping: a card the press dismisses is gone by the time it is asked.
                 if (contests.Press(popup.IsOverPopup(position)))
@@ -73,7 +97,7 @@ namespace KickOff.App
             hover.transform.SetParent(_root.transform, false);
             hover.Moved += position =>
             {
-                bool onPitch = position.HasValue && !hud.IsOverHud(position.Value) && !popup.IsOverPopup(position.Value);
+                bool onPitch = position.HasValue && !inputBlocked() && !hud.IsOverHud(position.Value) && !popup.IsOverPopup(position.Value);
                 _controller.Hover(onPitch ? BoardLayout.ScreenToCell(matchCamera, position.Value) : null);
             };
         }
@@ -81,12 +105,36 @@ namespace KickOff.App
         /// <summary>Call once a frame. Input is processed before Update, so a press locks the direction on screen.</summary>
         public void Tick(float deltaTime, float unscaledDeltaTime)
         {
-            _controller.Tick(deltaTime);
+            // While the guide is up the aim marker and the popup wait, so closing it returns to
+            // exactly where the player was. The board animation is cosmetic and runs on.
+            bool blocked = _inputBlocked();
+            if (!blocked)
+                _controller.Tick(deltaTime);
             _controller.TickCue(unscaledDeltaTime);
             // Unscaled and cosmetic: the state is already final.
             _view.Tick(unscaledDeltaTime);
             // Unscaled, so the popup moves on even if time scale is ever changed.
-            _popupModel.Tick(unscaledDeltaTime);
+            if (!blocked)
+                _popupModel.Tick(unscaledDeltaTime);
+        }
+
+        private static HintObservation Observe(MatchController controller)
+        {
+            MatchState state = controller.State;
+            bool moved = false;
+            foreach (Piece piece in state.Pieces)
+                moved |= piece.Team == state.TeamToPlay && piece.HasMoved;
+
+            Piece selected = controller.SelectedPiece;
+            return new HintObservation
+            {
+                TurnNumber = state.TurnNumber,
+                Selected = selected != null,
+                SelectedHasBall = selected != null && selected == state.BallCarrier,
+                Aiming = controller.IsAiming,
+                Moved = moved,
+                Kicked = state.HasKicked
+            };
         }
 
         /// <summary>Removes the match and everything it made.</summary>
