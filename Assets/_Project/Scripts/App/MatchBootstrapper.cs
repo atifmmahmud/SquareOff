@@ -12,13 +12,13 @@ namespace KickOff.App
     /// </summary>
     public sealed class MatchBootstrapper : MonoBehaviour
     {
-        // Nothing draws on the seed yet: there are no contests.
         private const uint Seed = 1;
 
         // Pitch, docs/art/STYLE.md. It also hides any hairline between tiles.
         private static readonly Color PitchColour = new Color32(0x0f, 0x51, 0x32, 0xff);
 
         private MatchController _controller;
+        private ContestPopupModel _popupModel;
 
         private void Start()
         {
@@ -33,9 +33,25 @@ namespace KickOff.App
                 _controller.State, _controller.GoalScorer, _controller.LastTurnover, _controller.CanFinishTurn);
             model.Refresh(_controller.State, null, null, _controller.CanFinishTurn);
 
+            var contests = new ContestPopupModel();
+            ContestPopupView popup = ContestPopupView.Create(contests);
+            // Sync first, so a new turn clears the old queue before this kick's contests join it.
+            _controller.ContestsResolved += results =>
+            {
+                contests.Sync(_controller.State.TurnNumber, _controller.State.IsMatchOver);
+                contests.Enqueue(results);
+            };
+            _controller.Changed += () => contests.Sync(_controller.State.TurnNumber, _controller.State.IsMatchOver);
+            _popupModel = contests;
+
             var pointer = new GameObject("Pointer").AddComponent<PointerPress>();
             pointer.Pressed += position =>
             {
+                // A press anywhere moves the popup on. One on the card is only for the card.
+                contests.Skip();
+                if (popup.IsOverPopup(position))
+                    return;
+
                 // A press on the HUD is for the HUD. A press on the pitch answers "keep playing".
                 if (hud.IsOverHud(position))
                     return;
@@ -48,7 +64,12 @@ namespace KickOff.App
         }
 
         // Input is processed before Update, so a press locks the direction that is on screen.
-        private void Update() => _controller?.Tick(Time.deltaTime);
+        private void Update()
+        {
+            _controller?.Tick(Time.deltaTime);
+            // Unscaled, so the popup moves on even if time scale is ever changed.
+            _popupModel?.Tick(Time.unscaledDeltaTime);
+        }
 
         private static Camera CreateCamera()
         {

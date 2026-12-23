@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using KickOff.Core;
 using KickOff.Input;
 using KickOff.View;
@@ -34,6 +35,12 @@ namespace KickOff.App
 
         /// <summary>Raised after a press, a release or Finish Turn has changed anything shown.</summary>
         public event Action Changed;
+
+        /// <summary>
+        /// Raised after a move or kick has rolled contests, before <see cref="Changed"/>. The match
+        /// has already decided them: this is for a cosmetic popup and gates nothing.
+        /// </summary>
+        public event Action<IReadOnlyList<ContestResult>> ContestsResolved;
 
         public MatchState State => _match.State;
 
@@ -73,8 +80,10 @@ namespace KickOff.App
             MoveCommand? move = _selection.Press(_match.State, cell);
             if (move.HasValue)
             {
-                _match.Move(move.Value);
+                MoveResult moved = _match.Move(move.Value);
                 _view.Show(_match.State);
+                if (moved.Tackle.HasValue)
+                    ContestsResolved?.Invoke(new[] { moved.Tackle.Value });
             }
 
             if (_selection.IsAiming)
@@ -105,6 +114,8 @@ namespace KickOff.App
                 _aim = null;
                 _view.Show(_match.State);
                 ShowSelection();
+                if (result.Contests.Count > 0)
+                    ContestsResolved?.Invoke(result.Contests);
             }
             else
             {
