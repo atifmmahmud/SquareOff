@@ -14,13 +14,15 @@ namespace KickOff.App
     public sealed class MatchSession
     {
         private readonly GameObject _root;
+        private readonly BoardView _view;
         private readonly MatchController _controller;
         private readonly ContestPopupModel _popupModel;
 
         public MatchSession(uint seed, Camera matchCamera, System.Action backToMenu)
         {
             _root = new GameObject("Match");
-            var view = new GameObject("Board").AddComponent<BoardView>();
+            _view = new GameObject("Board").AddComponent<BoardView>();
+            var view = _view;
             view.transform.SetParent(_root.transform, false);
             _controller = new MatchController(new Match(seed), view);
 
@@ -71,11 +73,17 @@ namespace KickOff.App
         public void Tick(float deltaTime, float unscaledDeltaTime)
         {
             _controller.Tick(deltaTime);
+            // Unscaled and cosmetic: the state is already final.
+            _view.Tick(unscaledDeltaTime);
             // Unscaled, so the popup moves on even if time scale is ever changed.
             _popupModel.Tick(unscaledDeltaTime);
         }
 
         /// <summary>Removes the match and everything it made.</summary>
-        public void Dispose() => Object.Destroy(_root);
+        public void Dispose()
+        {
+            _view.Settle();
+            Object.Destroy(_root);
+        }
     }
 }

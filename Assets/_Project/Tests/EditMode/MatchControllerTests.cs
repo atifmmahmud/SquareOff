@@ -20,6 +20,8 @@ namespace KickOff.Tests.EditMode
         public void SetUp()
         {
             _view = new GameObject("Board").AddComponent<BoardView>();
+            // These tests read final positions straight after an action.
+            _view.ReducedMotion = true;
             _match = new Match(1);
             _state = _match.State;
             _controller = new MatchController(_match, _view);

@@ -87,7 +87,7 @@ namespace KickOff.App
             if (move.HasValue)
             {
                 MoveResult moved = _match.Move(move.Value);
-                _view.Show(_match.State);
+                _view.Transition(_match.State);
                 if (moved.Tackle.HasValue)
                     ContestsResolved?.Invoke(new[] { moved.Tackle.Value });
             }
@@ -119,7 +119,7 @@ namespace KickOff.App
                 _awaitingStart = result.GoalFor.HasValue;
                 _selection.Clear();
                 _aim = null;
-                _view.Show(_match.State);
+                _view.Transition(_match.State, result.Path);
                 ShowSelection();
                 if (result.Contests.Count > 0)
                     ContestsResolved?.Invoke(result.Contests);
@@ -187,7 +187,7 @@ namespace KickOff.App
             // A kick still being charged is dropped (RULES.md 3.1).
             _charge = null;
             _match.FinishTurn();
-            _view.Show(_match.State);
+            _view.Transition(_match.State);
             ShowSelection();
             ShowAim();
             ShowPower();
