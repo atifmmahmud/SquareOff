@@ -62,7 +62,7 @@ namespace KickOff.View
         private static readonly Color Ink = new Color32(0x1c, 0x1c, 0x1c, 0xff);
         private static readonly Color Paper = new Color32(0xfa, 0xfa, 0xf8, 0xff);
 
-        // Paper at 18%.
+        // Paper at about 35% (alpha 90 of 255).
         private static readonly Color Chalk = new Color32(0xfa, 0xfa, 0xf8, 90);
 
         private static readonly Color Invalid = new Color32(0xf8, 0x71, 0x71, 0xff);

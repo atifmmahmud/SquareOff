@@ -66,7 +66,7 @@ Runtime-built uGUI (HUD, popup, menu) uses `UiSkin` (`Scripts/UI/UiSkin.cs`): th
 | disabled | grey, diagonal hatch, dashed paper edge | hatch and dashes |
 | focus (selected) | paper ring outside the ink edge | outer ring |
 
-Text on buttons stays ink on gold, paper or focus gold (7:1 or better) and paper on the disabled grey (5:1). Panels and buttons are generated in `ArtKitGenerator.Pass1.cs`; change shapes there.
+Text on buttons stays ink on gold, paper or focus gold (7:1 or better). Every label is ink, including on the disabled grey (about 3.2:1); the hatch and dashed edge, not the text, tell a disabled button apart. Panels and buttons are generated in `ArtKitGenerator.Pass1.cs`; change shapes there.
 
 ## Drawing the board (KO-011)
 
