@@ -256,9 +256,11 @@ Possession changes only through pickup (3.3), tackle (7.1), save, interception o
 
 If, when the carrier's team finishes its turn, 3 or more opponents are adjacent to the carrier, the ball passes to one of them with no roll.
 
-- It goes to the adjacent opponent with the highest Strength; ties go to the lowest cell byte.
+- It goes to the adjacent opponent with the highest stat, measured as in 7.4: Save/Reach for a keeper standing in its own goal zone, Strength for every other piece. Ties go to the lowest cell byte.
 - This is checked only at that moment, so the carrier's team always has a turn to move or pass out. It is not checked on a turn that ended with a goal.
+- A turnover on turn 20 happens, and is then cleared by the half-time reset (9.2). A turnover on turn 40 happens, but the match is over and the score cannot change.
 - Example: Home's carrier is on c5 with Away outfield pieces on b6, c6 and d4. Home presses Finish Turn without moving or kicking, and the ball goes to d4 (byte 21, lower than b6 = 31 and c6 = 32).
+- Example: Home's carrier is on c7 with the Away keeper on c8 and Away outfield pieces on b6 and d6. Home finishes its turn, and the ball goes to the keeper: it is in its own goal zone, so it counts Save/Reach 7 against 5 for the others.
 
 ### 7.4 Contest odds
 
@@ -332,6 +334,7 @@ When a half's 20th turn finishes, play stops where it is: after turn 20 everythi
 A goal is scored only by a kick that enters a goal cell (6.3), and it ends the turn immediately.
 
 - Remaining moves are forfeited, Finish Turn is applied automatically, and the next turn is a kickoff (8).
+- After a goal the next turn waits for a Start turn button, pressed by the team that kicks off, so the players can see the goal and the new kickoff before play continues. Until it is pressed, no piece can be selected and Finish Turn is unavailable. Start turn changes no match state, so it is not part of a `TurnBatch`.
 - Carrying the ball never scores: outfield pieces cannot enter goal cells, and a keeper moving in its own goal cells with the ball concedes nothing.
 - A ball entering a goal cell from any side counts, including along the goal line from a corner.
 - Own goals count for the other team. Turns still alternate within the half, so the team that benefited kicks off (after turn 20, Away kicks off regardless).

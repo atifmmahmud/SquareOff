@@ -1,5 +1,5 @@
 {
     "name": "KickOff.View",
     "rootNamespace": "KickOff.View",
-    "references": [ "KickOff.Core" ]
+    "references": [ "KickOff.Core", "Unity.TextMeshPro" ]
 }

@@ -17,6 +17,8 @@ namespace KickOff.Tests.EditMode
             _match = new Match(1);
             _state = _match.State;
             _state.IsKickoffTurn = false;
+            // A fixed random state that loses every contest the tests do not choose to win.
+            _state.RandomState = Seeds.Losing();
             // Off c7, so that the examples' cells up the c column are free.
             Put(Team.Away, 4, "a6");
         }
@@ -103,7 +105,7 @@ namespace KickOff.Tests.EditMode
             Assert.That(_state.BallCarrier, Is.SameAs(receiver));
         }
 
-        // Interceptions arrive with KO-019: until then nothing on the way stops the ball.
+        // The Away piece on c6 intercepts at 5 v 5 only if the roll says so, and SetUp loses it.
         [Test]
         public void TheBallPassesPiecesOnTheWay()
         {
@@ -137,29 +139,34 @@ namespace KickOff.Tests.EditMode
             Assert.That(_state.BallCarrier, Is.SameAs(_state.GetPiece(Team.Home, 0)));
         }
 
-        // Saves (KO-019) and goals (KO-020) are not in yet.
+        // The save at c7 is lost (SetUp). A goal scores and ends the turn (RULES.md 9.3).
         [TestCase("c6", 0, "c8")]
         [TestCase("a8", 64, "b8")]
-        public void AGoalCellEndsTheKickAndForNowHoldsALooseBall(string from, int direction, string end)
+        public void AGoalCellEndsTheKickScoresAndRestartsPlay(string from, int direction, string end)
         {
             Carrier(from);
 
             KickResult result = _match.Kick(Kick(direction, 5));
 
             Assert.That(result.To, Is.EqualTo(At(end)));
-            Assert.That(_state.BallCarrier, Is.Null);
-            Assert.That(_state.BallCell, Is.EqualTo(At(end)));
+            Assert.That(result.IsGoal, Is.True);
+            Assert.That(result.IsLoose, Is.False);
+            Assert.That(_state.HomeScore, Is.EqualTo(1));
+            Assert.That(_state.TeamToPlay, Is.EqualTo(Team.Away));
+            Assert.That(_state.BallCarrier, Is.SameAs(_state.GetPiece(Team.Away, 4)));
         }
 
         [Test]
-        public void ForNowAKeeperOnTheGoalCellTakesTheBall()
+        public void AKeeperOnTheGoalCellThatLostItsSaveStillConcedes()
         {
-            Piece keeper = Put(Team.Away, 0, "c8");
+            Put(Team.Away, 0, "c8");
             Carrier("c6");
 
-            _match.Kick(Kick(0, 5));
+            KickResult result = _match.Kick(Kick(0, 5));
 
-            Assert.That(_state.BallCarrier, Is.SameAs(keeper));
+            Assert.That(result.GoalFor, Is.EqualTo(Team.Home));
+            Assert.That(result.Holder, Is.Null);
+            Assert.That(_state.HomeScore, Is.EqualTo(1));
         }
 
         [Test]

@@ -1,7 +1,7 @@
 {
     "name": "KickOff.Tests.EditMode",
     "rootNamespace": "KickOff.Tests.EditMode",
-    "references": [ "KickOff.Core", "KickOff.View", "KickOff.Input", "KickOff.App", "UnityEngine.TestRunner", "UnityEditor.TestRunner" ],
+    "references": [ "KickOff.Core", "KickOff.View", "KickOff.Input", "KickOff.App", "KickOff.UI", "KickOff.Editor", "UnityEngine.TestRunner", "UnityEditor.TestRunner" ],
     "includePlatforms": [ "Editor" ],
     "overrideReferences": true,
     "precompiledReferences": [ "nunit.framework.dll" ],

@@ -39,6 +39,13 @@ namespace KickOff.Core
         /// <summary>The finished turns, oldest first.</summary>
         public IReadOnlyList<TurnBatch> Log { get; }
 
+        /// <summary>
+        /// The surrounded-carrier turnover (RULES.md 7.3) that ended the last finished turn, or
+        /// null if that turn had none. Set by <see cref="FinishTurn"/>, so it is the same for a
+        /// turn played here and a turn received through <see cref="Apply"/>.
+        /// </summary>
+        public Turnover? LastTurnover { get; private set; }
+
         /// <summary>The kick of the turn in progress, or null.</summary>
         public KickCommand? TurnKick => _kick;
 
@@ -64,13 +71,20 @@ namespace KickOff.Core
             return result;
         }
 
-        /// <summary>Kicks the ball for good and adds the kick to the turn in progress.</summary>
+        /// <summary>
+        /// Kicks the ball for good and adds the kick to the turn in progress. A goal ends the
+        /// turn at once (RULES.md 9.3): the score is updated, the turn is logged, and the next
+        /// kickoff or the end of the match is already in place when this returns. The caller
+        /// must not call <see cref="FinishTurn"/> after a goal (check <see cref="KickResult.IsGoal"/>).
+        /// </summary>
         /// <exception cref="InvalidOperationException">The kick is illegal. Nothing changes.</exception>
         public KickResult Kick(KickCommand kick)
         {
             KickResult result = kick.Apply(State);
             _kick = kick;
             _movesBeforeKick = _moves.Count;
+            if (result.IsGoal)
+                Complete(goal: true);
             return result;
         }
 
@@ -82,13 +96,22 @@ namespace KickOff.Core
             if (State.IsMatchOver)
                 throw new InvalidOperationException("The match is over.");
 
+            // The surrounded carrier turnover (RULES.md 7.3) is resolved here, while TeamToPlay
+            // is still the team finishing. A goal turn never reaches this method.
+            Turnover? turnover = State.ResolveSurroundedCarrier();
+            TurnBatch turn = Complete(goal: false);
+            LastTurnover = turnover;
+            return turn;
+        }
+
+        private TurnBatch Complete(bool goal)
+        {
             TurnBatch turn = _kick.HasValue
                 ? new TurnBatch(_moves, _kick.Value, _movesBeforeKick)
                 : new TurnBatch(_moves);
 
-            // KO-022: the surrounded carrier turnover (RULES.md 7.3) is resolved here,
-            // while TeamToPlay is still the team finishing.
-            State.PassPlay();
+            State.PassPlay(goal);
+            LastTurnover = null;
 
             _moves.Clear();
             _kick = null;
@@ -98,8 +121,8 @@ namespace KickOff.Core
 
         /// <summary>Applies a whole turn and finishes it. All of it applies or none of it does.</summary>
         /// <exception cref="InvalidOperationException">
-        /// The turn is illegal here, the match is over, or a turn is already in progress.
-        /// Nothing changes.
+        /// The turn is illegal here, the match is over, a turn is already in progress, or moves
+        /// follow a goal kick (they are forfeited, RULES.md 9.3). Nothing changes.
         /// </exception>
         public void Apply(TurnBatch turn)
         {
@@ -115,10 +138,22 @@ namespace KickOff.Core
 
         private void Run(TurnBatch turn)
         {
+            if (State.IsMatchOver)
+                throw new InvalidOperationException("The match is over.");
+
             for (int i = 0; i <= turn.Moves.Count; i++)
             {
                 if (turn.Kick.HasValue && turn.MovesBeforeKick == i)
-                    Kick(turn.Kick.Value);
+                {
+                    // A goal has already ended and logged the turn.
+                    if (Kick(turn.Kick.Value).IsGoal)
+                    {
+                        if (i < turn.Moves.Count)
+                            throw new InvalidOperationException("Moves after a goal are forfeited.");
+                        return;
+                    }
+                }
+
                 if (i < turn.Moves.Count)
                     Move(turn.Moves[i]);
             }

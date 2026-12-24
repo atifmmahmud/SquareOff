@@ -19,7 +19,10 @@ namespace KickOff.Tests.EditMode
         private static void PlayTurn(Match match)
         {
             MatchState state = match.State;
+            int logged = match.Log.Count;
             KickIfAble(match);
+            if (match.Log.Count != logged)
+                return; // a goal ended the turn
             for (int slot = 0; slot < MatchState.PiecesPerTeam; slot++)
             {
                 Piece piece = state.GetPiece(state.TeamToPlay, slot);
@@ -33,7 +36,8 @@ namespace KickOff.Tests.EditMode
 
             // A carrier that moved, or a piece that took the ball while moving, may kick now.
             KickIfAble(match);
-            match.FinishTurn();
+            if (match.Log.Count == logged)
+                match.FinishTurn();
         }
 
         // The first legal kick from a direction picked by the turn number, on two turns in three.
@@ -69,8 +73,16 @@ namespace KickOff.Tests.EditMode
             Assert.That(replay.Log.Count, Is.EqualTo(match.Log.Count));
             Assert.That(match.Log.Count(turn => turn.Kick.HasValue), Is.GreaterThan(5));
             Assert.That(replay.State.ComputeHash(), Is.EqualTo(match.State.ComputeHash()));
-            Assert.That(Match.Replay(seed + 1, match.Log).State.ComputeHash(),
-                Is.Not.EqualTo(match.State.ComputeHash()));
+            // Another seed rolls other contests: the log either stops being legal (a goal turn
+            // that no longer scores leaves a later kick illegal) or ends in another state.
+            try
+            {
+                Assert.That(Match.Replay(seed + 1, match.Log).State.ComputeHash(),
+                    Is.Not.EqualTo(match.State.ComputeHash()));
+            }
+            catch (InvalidOperationException)
+            {
+            }
         }
 
         [Test]

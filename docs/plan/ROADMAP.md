@@ -102,7 +102,7 @@ Done when, per task:
 | KO-029 | UX/QA | Hot-seat playtest script and session, tuning notes into RULES.md **[atif plays]** | ui-ux-designer + atif | KO-020 |
 | KO-030 | ART | First art pass: pitch, ball, UI skin | art-director | KO-008 |
 | KO-031 | QA | WebGL smoke test: Chrome, Firefox, Safari, Edge; load time and memory noted | web-release | KO-020 |
-| KO-006 | OPS | Optional CI: GitHub Action running EditMode tests on PRs (GameCI) **[atif: Unity license secret]** | web-release | KO-003, KO-004 |
+| KO-006 | OPS | Optional CI: GitHub Action running EditMode tests on PRs (GameCI). **Skipped by Atif on 2026-12-22: no Unity licence secret will be added.** Tests run through `scripts/run-tests.ps1` instead | web-release | KO-003, KO-004 |
 | REL-0.2 | OPS | Release v0.2.0, site button becomes "Play (local beta)" | lead + atif | all above |
 
 Done when (key criteria; the issue body carries the full list):
@@ -112,7 +112,7 @@ Done when (key criteria; the issue body carries the full list):
 - Undo does not exist anywhere. Pieces lock when placed.
 - `TurnBatch` holds the whole turn (moves, optional kick with direction byte and power byte) and replaying a match's list of batches from the same seed reproduces the same final hash (test).
 - The power bar and marker speed visibly differ between a high-stat and low-stat piece.
-- **KO-006**: Workflow runs on `pull_request` to `develop`, caches `Library/`, reports test results. Skipped cleanly if the license secret is missing.
+- **KO-006**: Workflow runs on `pull_request` to `develop`, caches `Library/`, reports test results. Skipped cleanly if the license secret is missing. (Task skipped, see its row; not required for REL-0.2.)
 
 ---
 

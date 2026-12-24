@@ -43,14 +43,38 @@ Highlights differ by shape as well: selected is four corner brackets, valid is a
 
 | Sprite | Pixels | Notes |
 |---|---|---|
-| `spr_pitch_a`, `spr_pitch_b` | 100 x 100 | checker; use `a` where column + row (both from 0) is even |
-| `spr_goal_home` | 100 x 100 | b1 to e1; gold bar on the bottom edge |
-| `spr_goal_away` | 100 x 100 | b8 to e8; blue bar on the top edge |
+| `spr_pitch_a`, `spr_pitch_b` | 100 x 100 | checker; use `a` where column + row (both from 0) is even. Mowing bands 25 px tall and one level of grain on the palette colour (mean unchanged), 2 px chalk on each edge at 22% |
+| `spr_goal_home` | 100 x 100 | b1 to e1; net of diagonal cords 20 px apart with knots, a paper goal line and a gold bar on the bottom edge |
+| `spr_goal_away` | 100 x 100 | b8 to e8; same net, blue bar on the top edge |
 | `spr_piece_home`, `spr_piece_away` | 100 x 100 | token about 0.84 units across |
 | `spr_piece_home_keeper`, `spr_piece_away_keeper` | 100 x 100 | goalkeeper |
-| `spr_ball` | 48 x 48 | 0.44 units across |
+| `spr_ball` | 48 x 48 | 0.44 units across; ink outline, paper body, shaded crescent low right, ink pentagon panels |
 | `spr_highlight_selected`, `_valid`, `_invalid` | 100 x 100 | one cell |
 | `spr_square` | 100 x 100 | white; scale and tint for lines (goal zone, halfway line) and fills |
+| `spr_ui_panel` | 64 x 64 | 9-sliced, border 24: ink at 92% with a paper hairline edge |
+| `spr_ui_button`, `_hover`, `_pressed`, `_disabled`, `_focus` | 64 x 64 | 9-sliced, border 24; see "UI skin" |
+
+## UI skin (KO-030, restyled in KO-078)
+
+Runtime-built uGUI (HUD, notice, popup, help) uses `UiSkin` (`Scripts/UI/UiSkin.cs`): the panel and button sprites above, type Sliced. Sprites are pre-coloured, so the Image colour stays white and the Button transition is Sprite Swap. If a sprite is missing the views keep their old flat colours.
+
+**Flat and small.** Prompts read as a quiet HUD label, not a toy panel.
+
+- Corners: 5 px on screen for panels, 8 px for buttons (was about 16 and 16 at 1080p). The sprites keep their 24 px source corner; `HudLayout.CornerMultiplier` sets `pixelsPerUnitMultiplier` so the corner comes out at that size on any screen. The skin sprites are unchanged.
+- Type: IBM Plex Sans Regular for prompt text; SemiBold only for button labels, team names and score digits. No outline or shadow on any prompt text. Body is 26 reference units on a desktop (was 48), detail 22, score 40 (was 72). A 16 px floor holds on a phone (48 units at 360 wide), and buttons are at least 44 px tall (56 units on a desktop, was 120).
+- Boxes: padding 12 units on a desktop (8 px at least), sized to their text in height, panel fill ink at 90 to 95%.
+- Position: every message and prompt shares one Notice box at the top of the screen, below the safe area. Portrait: top centre, directly under the score box. Landscape: top of the left side strip, beside the pitch. The contest card sits at the top in portrait (over the score box, which is not needed during a contest) and at the top of the right side strip in landscape. Neither box covers the pitch in landscape; in portrait they cover only the pitch margin and the top strip.
+- All sizes and positions are numbers in `HudLayout` (`BodySize`, `DetailSize`, `ScoreSize`, `ButtonHeight`, `Padding`, `CornerMultiplier`, `NoticeWidth`, `TopInset`), tested in `PromptLayoutTests`.
+
+| State | Look | Not colour alone because |
+|---|---|---|
+| normal | gold face, lit top edge, shaded bottom edge | baseline |
+| hover | paper face with an inner gold ring | double edge |
+| pressed | gold sunk in a thick ink frame, shadow on top | frame thickness |
+| disabled | grey, diagonal hatch, dashed paper edge | hatch and dashes |
+| focus (selected) | paper ring outside the ink edge | outer ring |
+
+Text on prompts is paper on ink (about 16:1) or gold on ink for the pass reminder (about 7:1). Text on buttons stays ink on gold, paper or focus gold (7:1 or better). Every label is ink, including on the disabled grey (about 3.2:1); the hatch and dashed edge, not the text, tell a disabled button apart. Panels and buttons are generated in `ArtKitGenerator.Pass1.cs`; change shapes there.
 
 ## Drawing the board (KO-011)
 
@@ -78,6 +102,7 @@ The files are in `Assets/_Project/Art/Placeholder/Resources/Placeholder/`.
 
 - A carried ball sits at the carrier's position plus (0.28, -0.28), so the piece stays readable. A loose ball sits at the cell centre.
 - Set the camera background to pitch, which hides any hairline between tiles.
+- Chalk lines from `BoardView` are paper at 35% (KO-030, was 18%).
 - Sprites are pre-coloured: leave the renderer colour white. A piece that has moved is greyed by tinting it (50% grey, `BoardView`), not with new sprites.
 
 ## Filtering, atlas and compression
@@ -114,7 +139,7 @@ TMP's default font is still LiberationSans, so set the font on every text object
 
 ## Regenerating the placeholders
 
-Menu **KickOff > Art > Generate Placeholder Kit**, or in batchmode `-executeMethod KickOff.Editor.ArtKitGenerator.Generate`. The code is `Assets/_Project/Scripts/Editor/ArtKitGenerator.cs`: change shapes and colours there, not in the PNGs.
+Menu **KickOff > Art > Generate Placeholder Kit**, or in batchmode `-executeMethod KickOff.Editor.ArtKitGenerator.Generate`. The code is `Assets/_Project/Scripts/Editor/ArtKitGenerator.cs` and `ArtKitGenerator.Pass1.cs` (grass, net, UI skin): change shapes and colours there, not in the PNGs.
 
 ## Final art (later tasks)
 

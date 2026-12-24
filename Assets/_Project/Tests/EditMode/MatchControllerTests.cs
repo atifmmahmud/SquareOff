@@ -20,6 +20,8 @@ namespace KickOff.Tests.EditMode
         public void SetUp()
         {
             _view = new GameObject("Board").AddComponent<BoardView>();
+            // These tests read final positions straight after an action.
+            _view.ReducedMotion = true;
             _match = new Match(1);
             _state = _match.State;
             _controller = new MatchController(_match, _view);
@@ -322,6 +324,185 @@ namespace KickOff.Tests.EditMode
             Assert.That(Bar.gameObject.activeSelf, Is.False);
             Assert.That(Marker.gameObject.activeSelf, Is.False);
             Assert.That(_controller.AimDirection, Is.Null);
+        }
+
+        // Home carrier on c6 with nobody in the way, not a kickoff turn: a tap kick north is a goal.
+        private void SetUpGoalChance()
+        {
+            _state.IsKickoffTurn = false;
+            string[] away = { "a8", "a5", "a6", "f6", "f7" };
+            for (int slot = 0; slot < 5; slot++)
+                _state.PlacePiece(_state.GetPiece(Team.Away, slot), Cell.Parse(away[slot]));
+            _state.PlacePiece(_state.BallCarrier, Cell.Parse("c6"));
+        }
+
+        private void TapKickNorth()
+        {
+            Press("c6");
+            _controller.Release();
+            Press("c6");
+            _controller.Release();
+            _controller.Press(null);
+            _controller.Release();
+        }
+
+        // Replaces AfterAGoalFinishTurnIsIgnoredUntilTheNextPress (KO-023 tap-the-pitch behaviour).
+        [Test]
+        public void AfterAGoalTheTurnWaitsForStartTurn()
+        {
+            SetUpGoalChance();
+
+            TapKickNorth();
+
+            Assert.That(_state.HomeScore, Is.EqualTo(1));
+            Assert.That(_state.TurnNumber, Is.EqualTo(2));
+            Assert.That(_controller.GoalScorer, Is.EqualTo(Team.Home));
+            Assert.That(_controller.AwaitingStart, Is.True);
+            Assert.That(_controller.CanFinishTurn, Is.False);
+
+            _controller.FinishTurn();
+            Assert.That(_state.TurnNumber, Is.EqualTo(2));
+            Assert.That(_match.Log.Count, Is.EqualTo(1));
+
+            _controller.StartTurn();
+            Assert.That(_controller.AwaitingStart, Is.False);
+            Assert.That(_controller.GoalScorer, Is.Null);
+            Assert.That(_controller.CanFinishTurn, Is.True);
+            Assert.That(_state.TurnNumber, Is.EqualTo(2));
+            _controller.FinishTurn();
+            Assert.That(_state.TurnNumber, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void PressesDoNotSelectOrStartAnAimWhileAwaitingStart()
+        {
+            SetUpGoalChance();
+            TapKickNorth();
+            int changes = 0;
+            _controller.Changed += () => changes++;
+
+            // Away kicks off: its carrier is on the ball cell. Pressing it must do nothing.
+            Cell ball = _state.BallCell;
+            _controller.Press(ball);
+            _controller.Release();
+            _controller.Press(ball);
+            _controller.Release();
+            _controller.Tick(0.5f);
+
+            Assert.That(Shown("spr_highlight_selected"), Is.Zero);
+            Assert.That(_controller.AimDirection, Is.Null);
+            Assert.That(changes, Is.Zero);
+            Assert.That(_controller.AwaitingStart, Is.True);
+        }
+
+        [Test]
+        public void StartTurnDoesNothingWithoutAGoal()
+        {
+            int changes = 0;
+            _controller.Changed += () => changes++;
+
+            _controller.StartTurn();
+
+            Assert.That(_controller.AwaitingStart, Is.False);
+            Assert.That(changes, Is.Zero);
+        }
+
+        [Test]
+        public void StartTurnChangesNoMatchState()
+        {
+            SetUpGoalChance();
+            TapKickNorth();
+            byte[] before = _state.ToBytes();
+
+            _controller.StartTurn();
+
+            Assert.That(_state.ToBytes(), Is.EqualTo(before));
+            Assert.That(_match.Log.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void StartTurnRaisesChangedOnce()
+        {
+            SetUpGoalChance();
+            TapKickNorth();
+            int changes = 0;
+            _controller.Changed += () => changes++;
+
+            _controller.StartTurn();
+            _controller.StartTurn();
+
+            Assert.That(changes, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void NotAwaitingAtTheStartOfTheMatch()
+        {
+            Assert.That(_controller.AwaitingStart, Is.False);
+            Assert.That(_controller.CanFinishTurn, Is.True);
+        }
+
+        [Test]
+        public void ANonGoalKickDoesNotAwaitStart()
+        {
+            StartAiming();
+            _controller.Press(null);
+            _controller.Tick(0.19f);
+            _controller.Release();
+
+            Assert.That(_match.TurnKick.HasValue, Is.True);
+            Assert.That(_controller.AwaitingStart, Is.False);
+            Assert.That(_controller.CanFinishTurn, Is.True);
+        }
+
+        [Test]
+        public void NormalAndHalfTimeFinishTurnsDoNotAwaitStart()
+        {
+            _controller.FinishTurn();
+            Assert.That(_controller.AwaitingStart, Is.False);
+
+            _state.TurnNumber = 20;
+            _controller.FinishTurn();
+            Assert.That(_state.TurnNumber, Is.EqualTo(21));
+            Assert.That(_controller.AwaitingStart, Is.False);
+            Assert.That(_controller.CanFinishTurn, Is.True);
+        }
+
+        [Test]
+        public void AGoalThatEndsTheMatchDoesNotAwaitStart()
+        {
+            SetUpGoalChance();
+            _state.TurnNumber = 40;
+
+            TapKickNorth();
+
+            Assert.That(_state.IsMatchOver, Is.True);
+            Assert.That(_controller.GoalScorer, Is.EqualTo(Team.Home));
+            Assert.That(_controller.AwaitingStart, Is.False);
+            _controller.StartTurn();
+            Assert.That(_controller.AwaitingStart, Is.False);
+        }
+
+        [Test]
+        public void FinishTurnIsIgnoredOnceTheMatchIsOver()
+        {
+            _state.IsMatchOver = true;
+
+            Assert.That(_controller.CanFinishTurn, Is.False);
+            Assert.DoesNotThrow(() => _controller.FinishTurn());
+            Assert.That(_match.Log, Is.Empty);
+        }
+
+        [Test]
+        public void ChangedIsRaisedByPressesAndFinishTurn()
+        {
+            int changes = 0;
+            _controller.Changed += () => changes++;
+
+            Press("c4");
+            _controller.FinishTurn();
+
+            Assert.That(changes, Is.EqualTo(2));
+            Assert.That(_controller.State, Is.SameAs(_state));
         }
 
         [Test]
