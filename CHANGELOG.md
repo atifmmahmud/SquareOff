@@ -16,6 +16,8 @@ Hot-seat playable: a full 40-turn match for two players on one screen. v1.5.0 wa
 - Hover, refused-press cues, done and ball-carrier badges (KO-027).
 - How-to-play overlay and first-turn hints (KO-028).
 - First art pass: pitch, ball and UI skin (KO-030).
+- A pass reminder line and a blinking ball whenever the team to play can still kick (#78).
+- Smaller, flatter prompts in one box at the top; the contest popup moves to the top too (#78).
 - Web page text now describes the hot-seat match.
 
 ### Not yet
